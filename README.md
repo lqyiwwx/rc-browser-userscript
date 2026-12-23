@@ -1,48 +1,43 @@
 # rc-browser-userscript
 
-个人油猴脚本（Userscript）集合仓库，按「**一脚本一目录**」的规范组织，方便直接通过 GitHub Raw URL 导入或配置 **GreasyFork 自动同步（Webhook / URL 同步）**。
+个人油猴脚本（Userscript）集合仓库，按「**一脚本一目录**」组织，方便通过 GitHub Raw URL 导入或配置 **GreasyFork 自动同步（Webhook）**。
 
 ## 目录结构与文件放置规则
 
 ```text
 rc-browser-userscript/
-├── README.md                              # 仓库总览与脚本索引
-├── LICENSE                                # GPL-3.0 开源协议
-├── package.json                           # 校验脚本配置
-├── .gitignore
-├── .editorconfig
+├── README.md
+├── LICENSE
+├── package.json
 ├── tools/
-│   └── check-scripts.mjs                  # 校验所有脚本语法与 UserScript 元信息
-└── scripts/                               # 所有用户脚本统一放在 scripts/ 下
-    └── <script-slug>/                     # 每个脚本独占一个 kebab-case 目录
-        ├── <script-slug>.user.js          # 主脚本文件（必须与目录同名且以 .user.js 结尾）
-        ├── README.md                      # 脚本说明文档（直接同步到 GreasyFork 脚本详情页）
-        └── assets/                        # （可选）截图或静态资源
+│   ├── build.mjs               # 构建「原版 + 附加功能」类脚本；--check 校验原版未被改动
+│   └── check-scripts.mjs       # 校验所有脚本语法与 UserScript 元信息
+└── scripts/
+    └── <script-slug>/          # 每个脚本独占一个 kebab-case 目录
+        ├── <script-slug>.user.js   # 发布文件（GreasyFork 同步此文件）
+        ├── README.md               # 脚本说明（同步到 GreasyFork 详情页）
+        └── （基于他人脚本二次开发时）
+            ├── upstream/           # 原版快照，只读
+            ├── meta.txt            # 发布用元信息
+            └── addons/             # 附加功能模块（独立 IIFE），不改动原版代码
 ```
 
-### 放置与命名规范
+### 规则
 
-1. **脚本目录**：每个独立脚本必须在 `scripts/` 下建立独立目录，使用小写英文与连字符（`kebab-case`），例如 `scripts/hongguo-helper/`。
-2. **脚本文件**：主文件命名必须为 `<script-slug>.user.js`（例如 `scripts/hongguo-helper/hongguo-helper.user.js`），以便油猴管理器和 GreasyFork 识别。
-3. **说明文档**：同目录下放置 `README.md`，用于 GreasyFork 的「附加信息 / 说明」同步。
-4. **元信息规范（GreasyFork 兼容）**：
-   - 必须包含 `@name`、`@namespace`、`@version`、`@description`、`@license`、`@match`。
-   - 源代码中**不要**硬编码他人的 `@downloadURL` / `@updateURL`；提交到 GreasyFork 时由 GreasyFork 自动生成或绑定当前脚本 ID 的更新地址。
-   - 若脚本需要额外权限（如 `GM_xmlhttpRequest`、`GM_cookie`），需明确列出 `@grant` 和 `@connect` 域名，并在 `README.md` 中说明用途（GreasyFork 审核要求）。
-5. **本地校验**：新增或修改脚本后，运行 `npm run check`（即 `node tools/check-scripts.mjs`）校验所有脚本的 JS 语法和 `==UserScript==` 头字段。
+1. 脚本目录：`scripts/<kebab-case-slug>/`；主文件必须是 `<slug>.user.js`。
+2. 基于他人脚本二次开发时：原版放 `upstream/` 不改动，新功能写在 `addons/`，用 `npm run build` 生成发布文件。
+3. 元信息必须包含 `@name`、`@namespace`、`@version`、`@description`、`@license`、`@match`；不要硬编码他人的 `@downloadURL` / `@updateURL`。
+4. 需要额外权限（`GM_xmlhttpRequest` 等）要列出 `@grant` / `@connect`，并在脚本 `README.md` 中说明用途。
+5. 提交前运行 `npm run check`。
 
-## 发布到 GreasyFork 指南
+## 发布到 GreasyFork
 
-1. 仓库地址：`https://github.com/lqyiwwx/rc-browser-userscript`
-2. 登录 [GreasyFork](https://greasyfork.org/) → 点击 **发布你编写的脚本** → **从 URL 导入**（或创建后在 **管理 → 同步** 中绑定）：
-   - **脚本同步地址**：
-     `https://raw.githubusercontent.com/lqyiwwx/rc-browser-userscript/main/scripts/hongguo-helper/hongguo-helper.user.js`
-   - **附加信息（Markdown）同步地址**：
-     `https://raw.githubusercontent.com/lqyiwwx/rc-browser-userscript/main/scripts/hongguo-helper/README.md`
-3. 建议在 GitHub 仓库的 `Settings → Webhooks` 中添加 GreasyFork 提供的 Webhook，后续每次 `git push` 即可自动触发 GreasyFork 更新。
+- 脚本同步地址：`https://raw.githubusercontent.com/lqyiwwx/rc-browser-userscript/main/scripts/hongguo-helper/hongguo-helper.user.js`
+- 附加信息同步地址：`https://raw.githubusercontent.com/lqyiwwx/rc-browser-userscript/main/scripts/hongguo-helper/README.md`
+- 在 GitHub 仓库 `Settings → Webhooks` 配置 GreasyFork 提供的 Webhook（Content type 选 `application/json`，Secret 与 GreasyFork 页面一致），之后每次 `git push` 自动同步。
 
 ## 脚本列表
 
-| 脚本名称 | 目录 | 目标站点 | 协议 | 说明 |
+| 脚本 | 目录 | 站点 | 协议 | 说明 |
 | --- | --- | --- | --- | --- |
-| 🍎红果短剧助手 | [`scripts/hongguo-helper/`](./scripts/hongguo-helper/) | `hongguoduanju.com` | GPL-3.0-or-later | 解锁全集播放、移除每集左上角锁图标、账号云端同步追剧与点赞 |
+| 🍎红果短剧助手 | [`scripts/hongguo-helper/`](./scripts/hongguo-helper/) | `hongguoduanju.com` | GPL-3.0-or-later | 原版(612172)解锁播放 + 附加：移除选集锁图标 |

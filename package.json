@@ -1,13 +1,14 @@
 {
-  "name": "rc-browser-userscript",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Personal collection of GreasyFork userscripts",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/lqyiwwx/rc-browser-userscript.git"
-  },
-  "scripts": {
-    "check": "node tools/check-scripts.mjs"
-  }
+    "name":  "rc-browser-userscript",
+    "version":  "1.0.0",
+    "private":  true,
+    "description":  "Personal collection of GreasyFork userscripts",
+    "repository":  {
+                       "type":  "git",
+                       "url":  "https://github.com/lqyiwwx/rc-browser-userscript.git"
+                   },
+    "scripts":  {
+                    "build":  "node tools/build.mjs",
+                    "check":  "node tools/build.mjs --check \u0026\u0026 node tools/check-scripts.mjs"
+                }
 }

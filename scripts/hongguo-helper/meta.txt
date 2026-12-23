@@ -1,0 +1,27 @@
+// ==UserScript==
+// @name         🍎红果短剧助手
+// @namespace    https://github.com/lqyiwwx/rc-browser-userscript
+// @version      1.4.0
+// @description  红果短剧网页版解锁锁定剧集的原生播放器（基于 GreasyFork 612172 原版，原版代码保持不变），并移除选集锁图标。
+// @license      GPL-3.0-or-later
+// @author       AI
+// @icon         https://lf-fe.fqnovelstatic.com/obj/novel-fanqie-fe/growth/incentive-h5-monorepo/apps/hongguo/app-logo.png
+// @match        https://hongguoduanju.com/*
+// @match        https://*.hongguoduanju.com/*
+// @grant        GM_xmlhttpRequest
+// @grant        GM.xmlHttpRequest
+// @grant        unsafeWindow
+// @grant        GM_info
+// @connect      fqnovel.com
+// @connect      fqnovelpic.com
+// @connect      fqnovelvod.com
+// @connect      snssdk.com
+// @connect      ankltoken.com
+// @connect      bytevcloudapi.com
+// @connect      pstatp.com
+// @connect      volccdn.com
+// @connect      douyinvod.com
+// @connect      *
+// @run-at       document-idle
+// @noframes
+// ==/UserScript==

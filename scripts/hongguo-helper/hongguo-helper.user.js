@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         🍎红果短剧助手
 // @namespace    https://github.com/lqyiwwx/rc-browser-userscript
-// @version      1.3.2
-// @description  红果短剧网页版解锁全集原生播放器播放，移除选集锁图标，并支持追剧（收藏）与爱心（点赞）账号云端同步。
+// @version      1.4.0
+// @description  红果短剧网页版解锁锁定剧集的原生播放器（基于 GreasyFork 612172 原版，原版代码保持不变），并移除选集锁图标。
 // @license      GPL-3.0-or-later
 // @author       AI
 // @icon         https://lf-fe.fqnovelstatic.com/obj/novel-fanqie-fe/growth/incentive-h5-monorepo/apps/hongguo/app-logo.png
@@ -10,11 +10,8 @@
 // @match        https://*.hongguoduanju.com/*
 // @grant        GM_xmlhttpRequest
 // @grant        GM.xmlHttpRequest
-// @grant        GM_cookie
-// @grant        GM.cookie
 // @grant        unsafeWindow
 // @grant        GM_info
-// @connect      hongguoduanju.com
 // @connect      fqnovel.com
 // @connect      fqnovelpic.com
 // @connect      fqnovelvod.com
@@ -764,319 +761,6 @@
   }
 
 const signer74532 = createSigner74532({ md5, sm3 });
-
-  // ===================== 红果 App 请求签名 (8662 / novelread，用于追剧与点赞同步) =====================
-  const signer8662 = (function (deps) {
-    const md5Hex = deps.md5;
-    const sm3Fn = deps.sm3;
-    const te = new TextEncoder();
-    const sb = (s) => te.encode(String(s));
-    const h2b = (h) => {
-      const o = new Uint8Array(h.length >> 1);
-      for (let i = 0; i < o.length; i++) o[i] = parseInt(h.substr(i * 2, 2), 16);
-      return o;
-    };
-    const cat = function () {
-      let n = 0;
-      for (let i = 0; i < arguments.length; i++) n += arguments[i].length;
-      const o = new Uint8Array(n);
-      let p = 0;
-      for (let i = 0; i < arguments.length; i++) {
-        o.set(arguments[i], p);
-        p += arguments[i].length;
-      }
-      return o;
-    };
-    const le32 = (v) => new Uint8Array([v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]);
-    const rotr32 = (v, n) => { n &= 31; v >>>= 0; return n ? ((v >>> n) | (v << (32 - n))) >>> 0 : v; };
-    const rotl32 = (v, n) => { n &= 31; v >>>= 0; return n ? ((v << n) | (v >>> (32 - n))) >>> 0 : v; };
-    const getCr = () => {
-      try { if (typeof crypto !== 'undefined' && crypto.getRandomValues) return crypto; } catch (e) {}
-      return (typeof unsafeWindow !== 'undefined' && unsafeWindow.crypto) ? unsafeWindow.crypto : window.crypto;
-    };
-    const rnd = (n) => { const b = new Uint8Array(n); getCr().getRandomValues(b); return b; };
-    const ru32 = () => { const b = rnd(4); return (b[0] | (b[1] << 8) | (b[2] << 16) | (b[3] << 24)) >>> 0; };
-    const b64d = (s) => {
-      const bin = atob(s);
-      const out = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-      return out;
-    };
-
-    const TABLES = {
-      variants: [
-        { box: '+n0Ia5xZs0sEXznQOEqRmQBnpiCf9U2Ccybu3xhmgzOAAxn72f6uqqmwUsYL83klTni0NqxdGieeiNu9PGPsSRXBMB/cuFbUbM3KCUPINaPvHvSW0vwOcnuUhNHqRVpiAj/TEoE0K91+5ijypUYTATsh9mE3KSoN7Yyvv51cuyR2D3XkU4nhmI2xmmVwT1RMWKtub4sjxAcRDLrPoKSO2AU9FLLadMPX577Wf95IFj6FkKFVt3dCIsmGUC4X+WQxLJvxbRxEaOPpqJOXyzJX6+Vxaq3AzMfF/WAdoi1Hp+JRaV56zgpBtpWP97mH4DoGEIq1+FvV8LyS/3wvwugbQA==', rows: [1, 0, 2, 3], shift: [0, 9, 14, 11, 4, 13, 2, 7, 8, 1, 6, 15, 12, 5, 10, 3] },
-        { box: '7BvavbqYkQyyK4NBNGf7Cth2tUYFWWEjdZCHKuNQFUyssXnrruWVRwRo8IY9UYsPyo7kuU7yEoK8DtX37yglz1td6WpVAuEzvpPn9a2dPjkkqOL6F1fQeg0IMNa4o439B5rEHm4iZJfSHbC/RWY/bN3bJ4CnEdymxVL4wLbIXABzYHugGROqyTVIS9OkzZ+Z8xBEQFR+KfQGH6KroS889q+FYjYhf17fIBqztOb/coSPZSaUWnfqQ3jHSswsFGvG6HRT/NQczjFwAxiMljgyifE6X9f5qWm3YzdYwjvDccuekgGKC02Im7tPbW/g/qVJ3lYWCe2cwS3ugX3ZfNEuQg==', rows: [2, 0, 3, 1], shift: [0, 9, 14, 15, 4, 13, 2, 7, 8, 1, 6, 3, 12, 5, 10, 11] },
-        { box: 'W03Bpl3qRP1FThuhP9GJ4X0vqturrVnLsc6aKMng9nA5Stf/MPXdvFc7EY2y7gC25hpafPnexM0ugLu5TKWfhAjGb0Js8CfnizqcUftnIXVBMafKIEMqt7/ZevK1+IwsI4NPj2CgBBM3FOMBxWNmXHSB31i9aJA90rM09BmTMinWSa4NS9gHnqweLQtAuHK6dhBxqORWHUj+5cJHkdqHJp0fiGvAmL4lCZczo4UWXn/cblTp96nI6MN30IIr7AJiipIOPrAPBfPxlng4hjYYPCTPCrRTzGFlpMeU1RV+be95IjUSao5SBlV7RmRQleIM7dMXA6Kbmesc/K/Uc2n6Xw==', rows: [0, 1, 3, 2], shift: [0, 9, 14, 7, 4, 13, 2, 11, 8, 1, 6, 3, 12, 5, 10, 15] },
-        { box: '9ywev8jh8592gHFIqpStZPuJxmDDMrNN0uBE3V+oscdoIzTJbRJ/t+sVvqnReJOgDJKk10fjisJwqyZBmnmn2BSFj8BvVtCMEbkuPOKdzw7eA11GPs04Qw8zWtkaZWwiO/wwpojqN6K0jY5RnNZA7vn4hPSul+nKCkVnVwQvg1zVxcSCtqORmB9KrJaBbssbCQivGJVJfVTt+hYxOtq4ZvWl8f4QAQZ0zGPffCgl9s6yT4vlvIdpu4YhBwA25wtQWZsc6GJYGWHyvSdeuh3mmUI9DSq13Fsp8C1MU3tqc04/df9LoTUXVXI5INOw/e8C7Hd+5CvbkMEFnnrUUmskEw==', rows: [1, 0, 2, 3], shift: [0, 9, 14, 11, 4, 13, 2, 7, 8, 1, 6, 15, 12, 5, 10, 3] },
-      ],
-      digestIndices: '0f0704000908030a060b050d0e010c020f05080c0009020103070e060b0a0d04060500070c000a04080f010b0d09020e060b02050403080101070a000d0c090e0d070e0f0b0208030c0509010004060a0d0902060f0b0a040807000c0503010e0c090f07060f030e020d0405010b0a000c050a090e0802040407030f01060b000b0f0408020a0700090d06010e03050c0b060a0508020c03070f0e090d0001040906080f050800040a0b030d01020c0e090d0c0604070a03030f00080105020e01000d0f090a0b0e0402080703060c0501080a0c0f0905060b000304020e070d04080f000c0f0e0d0a01060207090503040205080d0b0a0606000e0f070c09030a08040f000b01060d0c0709030e05020a070b050f00020e0108030d0c0609040d070f08050f06040b0a0e0c090002030d0c020704010b0e0e08060f09050003',
-      digestRoundConstants: [2813263392, 1900671446, 1206176263, 3920990055, 2478384350, 3323252981, 951050479, 2998644083, 3796124867, 2637884571, 3749394404, 3635506496, 4172034488, 1991878923, 836252654, 2503986788, 892704164, 1175044411, 915558408, 2355956005, 1576386935, 486274347, 2320476144, 290235230, 2173958532, 2054850355, 829076693, 1008783305, 2799191123, 974671884, 2039399546, 2544331560, 1724186518, 1366385731, 231930939, 3043585447, 3152755397, 1548997124, 3542485198, 1920580076, 4095250127, 4158100443, 858571921, 2876681749, 2615928615, 413143940, 1542060199, 1603315540, 968254400, 912735363, 2090005780, 2642253015, 3806910890, 1602133673, 2059224401, 1453196762, 1084380722, 1039509925, 3132325248, 1161987804, 1063079544, 64468829, 2986232567, 2779457187],
-    };
-
-    const INDICES = h2b(TABLES.digestIndices);
-    const ROUND_CONSTANTS = TABLES.digestRoundConstants;
-    const SEED8662 = h2b('8ebdfa3806ecc5cee79423e6029ed82540bc2218bb7eaef71cb691f7aa8aa2f5');
-    const KEY8662 = h2b('f1593376766ea98d34f31b057a9d5be4');
-    const IV8662 = h2b('1fe109a4125283f418de9e051a969e12');
-    const PREFIX = h2b('4001000000000000');
-    const FRAME8662 = h2b('03000000f7e85ffad7d7dc3bd62ac87057cf6118');
-    const CONSTANTS = [0xca025ddc, 0x823dc546, 0xc9420583, 0xc298225f];
-    const rol8 = (v, b) => (((v << b) | (v >>> (8 - b))) & 255);
-    const dbl8 = (v) => (((v << 1) ^ ((v & 128) ? 0x11b : 0)) & 255);
-
-    function selector8662(qd, bd, sec) {
-      let val = 0x20230928;
-      for (const part of [qd, bd, le32(sec)]) {
-        for (let i = 0; i < part.length; i++) {
-          const b = part[i];
-          if (i & 1) val = (~(val ^ (val >>> 7) ^ ((val << 12) | b))) >>> 0;
-          else val = (val ^ (val >>> 4) ^ (val << 6) ^ b) >>> 0;
-        }
-      }
-      return val >>> 0;
-    }
-
-    function checksum8662(val) {
-      let res = 0x20220420;
-      for (let i = 0; i < 12 && i < val.length; i++) {
-        const b = val[i];
-        if (i & 1) res = (res ^ (res >>> 5) ^ (~((res << 11) | b))) >>> 0;
-        else res = (res ^ (res >>> 3) ^ (res << 7) ^ b) >>> 0;
-      }
-      return ((res | 4) ^ 0x01000000) >>> 0;
-    }
-
-    function digestBranchTwo(qd, bd, sec) {
-      const choice = selector8662(qd, bd, sec);
-      if ((choice & 15) % 3 !== 2) throw new Error('signer8662: bad branch');
-      const variant = ((choice & 13) * 86) >> 8;
-      const bias = [0x8980f29b, 0xeb549c7f, 0xb08726db, 0xd40cb5e6, 0xe8f559e4][variant];
-      const seed = (sec + bias) >>> 0;
-      const sufSrc = h2b('8496779dd4150bf8');
-      const sh = (seed + 5) & 7;
-      const suffix = new Uint8Array(8);
-      for (let i = 0; i < 8; i++) suffix[i] = ((sufSrc[i] >>> sh) | (sufSrc[i] << (8 - sh))) & 255;
-      const msg = cat(qd, bd, le32(sec), suffix, le32(416));
-      const dv = new DataView(msg.buffer, msg.byteOffset, msg.byteLength);
-      const words = new Array(16);
-      for (let i = 0; i < 16; i++) words[i] = dv.getUint32(i * 4, true);
-      let [a, b, c, d] = [0x79e0f2fb, 0xc8b52570, 0xebc2f8cd, 0x7c104d93].map((v) => rotr32(v, (-seed) & 31));
-      const iv = [a, b, c, d];
-      const finish = [0x19be4866, 0xe85986b4, 0xe19b326e, 0x71d1d7d4].map((v) => rotr32(v, (-(seed + 6)) & 31));
-      const sched = INDICES.subarray(variant * 64, (variant + 1) * 64);
-      const shifts = [[7, 12, 17, 22], [5, 9, 14, 20], [4, 11, 16, 23], [6, 10, 15, 21]];
-      for (let step = 0; step < 64; step++) {
-        const ph = (step / 16) | 0;
-        const f = ph === 0 ? ((b & c) | (~b & d)) : ph === 1 ? ((b & d) | (c & ~d)) : ph === 2 ? (b ^ c ^ d) : (c ^ (b | ~d));
-        const rc = rotr32(ROUND_CONSTANTS[step], (-(seed + 1)) & 31);
-        const res = (b + rotl32((a + (f >>> 0) + words[sched[step]] + rc) >>> 0, shifts[ph][step % 4])) >>> 0;
-        a = d; d = c; c = b; b = res;
-      }
-      const fin = cat(le32((a + iv[0]) ^ finish[0]), le32((b + iv[1]) ^ finish[1]), le32((c + iv[2]) ^ finish[2]), le32((d + iv[3]) ^ finish[3]));
-      return cat(fin, le32(checksum8662(fin)));
-    }
-
-    function scramble8662(payload, key) {
-      const tr = new Uint8Array(payload.length);
-      for (let i = 0; i < payload.length; i++) {
-        const a = key[(i % 8) * 4], b = key[(i % 8) * 4 + 1];
-        const mid = rol8(((~(rol8(payload[i], 4) + a)) ^ b) & 255, 3);
-        tr[payload.length - 1 - i] = (~((mid + b) ^ a)) & 255;
-      }
-      const orig0 = tr[0];
-      const edge = tr[tr.length - 1] ^ tr[tr.length - 2];
-      tr[0] = (tr[0] + (~edge & 255)) & 255;
-      tr[1] = (tr[1] + ((tr[tr.length - 1] ^ tr[0] ^ 0xfe) & 255)) & 255;
-      tr[2] = (tr[2] + (((edge - orig0) & 255) ^ rol8(tr[1], 3) ^ 2)) & 255;
-      for (let i = 3; i < tr.length - 1; i++) tr[i] = (tr[i] + (~(tr[i - 2] ^ rol8(tr[i - 1], 3) ^ i) & 255)) & 255;
-      tr[tr.length - 1] ^= tr[tr.length - 2];
-      let s = 0; for (let i = 1; i < tr.length; i++) s += tr[i];
-      tr[0] = ((tr[0] ^ tr[1]) + s) & 255;
-      return tr;
-    }
-
-    class Cipher8662 {
-      constructor(key, sec) {
-        const v = TABLES.variants[sec & 3];
-        this.box = b64d(v.box);
-        this.rows = v.rows;
-        this.shift = v.shift;
-        const c = CONSTANTS[sec & 3];
-        const cb = le32(c);
-        const words = [];
-        for (let i = 0; i < 4; i++) words.push(Uint8Array.from([0, 1, 2, 3], (j) => key[i * 4 + j] ^ cb[j]));
-        for (let i = 4; i < 12; i++) {
-          let w = words[words.length - 1];
-          if (i % 4 === 0) {
-            w = Uint8Array.from([this.box[w[1]], this.box[w[2]], this.box[w[3]], this.box[w[0]]]);
-            w[0] ^= (c >>> ((2 * i) & 24)) & 255;
-          }
-          words.push(Uint8Array.from([0, 1, 2, 3], (j) => words[i - 4][j] ^ w[j]));
-        }
-        this.keys = [0, 1, 2].map((k) => cat(words[k * 4], words[k * 4 + 1], words[k * 4 + 2], words[k * 4 + 3]));
-      }
-      addKey(st, key) {
-        const o = new Uint8Array(16);
-        for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) o[r * 4 + c] = st[r * 4 + c] ^ key[r * 4 + this.rows[c]];
-        return o;
-      }
-      block(blk) {
-        let st = this.addKey(blk, this.keys[0]);
-        for (const step of [1, 2]) {
-          const sub = Uint8Array.from(st, (x) => this.box[x]);
-          const reo = cat(...this.rows.map((r) => sub.subarray(r * 4, r * 4 + 4)));
-          st = Uint8Array.from(this.shift, (i) => reo[i]);
-          if (step === 1) {
-            const tmp = new Uint8Array(16);
-            for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) tmp[r * 4 + c] = st[r * 4 + this.rows[c]];
-            const out = new Uint8Array(16);
-            for (let c = 0; c < 4; c++) {
-              const col = [tmp[c], tmp[4 + c], tmp[8 + c], tmp[12 + c]];
-              const tot = col[0] ^ col[1] ^ col[2] ^ col[3];
-              for (let r = 0; r < 4; r++) out[r * 4 + c] = col[r] ^ tot ^ dbl8(col[r] ^ col[(r + 1) % 4]);
-            }
-            st = out;
-          }
-          st = this.addKey(st, this.keys[step]);
-        }
-        return Uint8Array.from(st, (x, i) => x ^ this.keys[1][i]);
-      }
-      wrap(payload, iv) {
-        const sbIdx = [5, 6, 2, 4, 3, 1, 0, 7], pbIdx = [1, 6, 0, 7, 2, 4, 5, 3];
-        const sampled = new Uint8Array(32); sampled[31] = 1;
-        for (let g = 0; g < 31; g++) {
-          let v = 0;
-          for (let j = 0; j < 8; j++) v |= ((payload[g * 8 + j] >> sbIdx[j]) & 1) << pbIdx[j];
-          sampled[g] = v;
-        }
-        let prev = iv;
-        const enc = new Uint8Array(32);
-        for (const idx of [0, 16]) {
-          prev = this.block(Uint8Array.from(prev, (x, i) => sampled[idx + i] ^ x));
-          enc.set(prev, idx);
-        }
-        const out = new Uint8Array(payload);
-        for (let g = 0; g < 31; g++) for (let j = 0; j < 8; j++) {
-          const bit = sbIdx[j];
-          out[g * 8 + j] = (out[g * 8 + j] & ~(1 << bit)) | (((enc[g] >> pbIdx[j]) & 1) << bit);
-        }
-        return cat(new Uint8Array([enc[31]]), out);
-      }
-    }
-
-    function varint(v) {
-      const o = []; let x = BigInt(v);
-      while (x > 127n) { o.push(Number(x & 127n) | 128); x >>= 7n; }
-      o.push(Number(x));
-      return new Uint8Array(o);
-    }
-
-    function pb(fields) {
-      const parts = [];
-      for (const [f, v] of fields) {
-        if (typeof v === 'number' || typeof v === 'bigint') {
-          parts.push(varint(BigInt(f) << 3n), varint(v));
-        } else if (v && v.__float) {
-          const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, v.__float, true);
-          parts.push(varint((BigInt(f) << 3n) | 5n), b);
-        } else {
-          const bytes = typeof v === 'string' ? sb(v) : v;
-          if (bytes && bytes.length) parts.push(varint((BigInt(f) << 3n) | 2n), varint(bytes.length), bytes);
-        }
-      }
-      return cat(...parts);
-    }
-
-    function medusa8662(queryBytes, bodyBytes, sec, did, ver) {
-      const qd = sm3Fn(queryBytes);
-      const bd = bodyBytes && bodyBytes.length ? h2b(md5Hex(bodyBytes)) : new Uint8Array(16);
-      const proof = digestBranchTwo(qd, bd, sec);
-      const nonces = [ru32(), ru32(), ru32()];
-      const devProof = pb([
-        [1, 2], [2, 4], [3, '8662'], [4, did], [5, 'Ai6svO3PyrwDOUSmO6ZcResxu'], [6, '!noperm!'],
-        [7, 1777775], [8, 1777775], [9, 6], [10, 1777775], [11, '!notset!'], [12, 'Asia/Shanghai,8'],
-        [13, 'zh_CN'], [14, 8], [16, { __float: 255.24993896484375 }], [17, { __float: 35.58599090576172 }],
-        [18, { __float: 3.467449188232422 }], [19, { __float: 3.467449188232422 }], [20, { __float: 255.1754913330078 }],
-        [21, { __float: 42.17544174194336 }], [22, '16'], [23, 82], [24, 72], [25, 3456776033270], [26, 3456776033270],
-        [27, 3456776033270], [28, 3456776033274], [29, 1], [30, '25053RT47C'], [31, 'Redmi'], [32, '25053RT47C'],
-        [33, '25053RT47C'], [34, 'Xiaomi'], [35, 'Redmi'], [36, 'Redmi'], [38, 62],
-      ]);
-      const sdk = pb([
-        [1, 202], [2, 292662798], [3, 292662792], [5, 14], [6, 'v04.06.04.03-bugfix'], [7, 20004],
-        [12, devProof], [13, pb([[1, sec * 2], [2, 3], [4, 400]])], [14, ver],
-      ]);
-      const flags = '{"cmr":16777216,"cmr2":16777216,"un_h":1879194040,"vpn":0,"kd":0,"fkd":3672518972,"pd":-1872573247,"dyn":"","do":0,"tk":true}';
-      const proto = pb([
-        [1, h2b('f7e85ffad7d7dc3bd62ac87057cf6118')], [2, 6], [3, BigInt(nonces[0]) * 2n], [4, '8662'], [5, did], [6, '1588093228'],
-        [7, ver], [8, 'v04.06.04-ml-android'], [9, 135006208], [10, PREFIX], [12, sec * 2], [13, proof], [14, qd.subarray(0, 6)],
-        [15, pb([[1, 222], [2, 20], [3, 1388734], [5, 1173904398]])], [16, 'AXYQOS6n2m60x1fVZHIrH3iol'], [17, sec * 2],
-        [19, sm3Fn(cat(qd, bd, sb('none')))], [20, 'none'], [21, 624], [23, sdk], [24, flags],
-      ]);
-      const kn = nonces[1], fn = nonces[2];
-      const key = sm3Fn(cat(SEED8662, le32(kn), SEED8662));
-      const b16 = (kn >>> 16) & 255;
-      const mask = le32((~((((kn >>> 5) & 0x7f800) | (kn >>> 24)) ^ (b16 >>> 5) ^ b16)) >>> 0);
-      const inner = cat(PREFIX, scramble8662(proto, key)).reverse();
-      for (let i = 0; i < inner.length; i++) inner[i] ^= mask[(~i) & 3];
-      const fl = (0x18000001 | ((qd[0] & 63) << 14) | ((proof[0] & 63) << 8)) >>> 0;
-      const payload = cat(new Uint8Array([0x35]), le32(fn), le32(fl), inner, new Uint8Array([(kn >>> 16) & 255, (kn >>> 24) & 255]));
-      const wrapped = new Cipher8662(KEY8662, sec).wrap(payload, IV8662);
-      const sb4 = le32(sec);
-      const hdr = Uint8Array.from(FRAME8662, (x, i) => x ^ sb4[i & 3]);
-      return b64encode(cat(hdr, new Uint8Array([kn & 255, (kn >>> 8) & 255, 0, 1]), wrapped));
-    }
-
-    function signRequest(extraParams, nowMs, did, iid, cdid, openudid, bodyBytes) {
-      const ms = Math.floor(Number(nowMs));
-      const sec = Math.floor(ms / 1000) >>> 0;
-      const bd = bodyBytes && bodyBytes.length ? h2b(md5Hex(bodyBytes)) : new Uint8Array(16);
-      const base = {
-        iid: String(iid), device_id: String(did), ac: 'wifi', channel: 'xiaomi_8662_64',
-        aid: '8662', app_name: 'novelread', cdid: String(cdid),
-        version_code: '73932', version_name: '7.3.9.32',
-        device_platform: 'android', os: 'android', ssmix: 'a',
-        device_type: '23127PN0CC', device_brand: 'xiaomi', language: 'zh',
-        os_api: '34', os_version: '14', manifest_version_code: '73932',
-        resolution: '1200*2670', dpi: '460', update_version_code: '73932',
-        host_abi: 'arm64-v8a', dragon_device_type: 'phone', pv_player: '73932',
-        compliance_status: '0', need_personal_recommend: '1', player_so_load: '1',
-        is_android_pad_screen: '0', openudid: String(openudid),
-        rom_version: 'OS1.0.32.0.UNCCNXM', ts: String(sec),
-      };
-      if (extraParams && typeof extraParams === 'object') {
-        for (const k of Object.keys(extraParams)) {
-          if (extraParams[k] != null) base[k] = String(extraParams[k]);
-        }
-      }
-      let query = '', ticket = '';
-      for (let off = 0; off < 256; off++) {
-        ticket = String(ms + off);
-        base._rticket = ticket;
-        const keys = Object.keys(base).sort();
-        query = keys.map((k) => encodeURIComponent(k) + '=' + encodeURIComponent(base[k])).join('&');
-        const qd = sm3Fn(sb(query));
-        if ((selector8662(qd, bd, sec) & 15) % 3 === 2) break;
-        if (off === 255) throw new Error('signer8662: 未找到可用签名分支');
-      }
-      const xMedusa = medusa8662(sb(query), bodyBytes, sec, String(did), '7.3.9.32');
-      return {
-        query,
-        headers: {
-          'X-Medusa': xMedusa,
-          'X-Khronos': String(sec),
-          'X-SS-REQ-TICKET': ticket,
-          'X-SS-DP': '8662',
-          'Accept': 'application/json',
-          'Content-Type': 'application/json; charset=utf-8',
-        },
-        khronos: sec,
-        ticket,
-      };
-    }
-
-    return { signRequest };
-  })({ md5, sm3 });
 
   // ===================== 构建时内嵌的 HEVC 解码 Worker =====================
   const WORKER_BUNDLE = `async function tr(n = {}) {
@@ -3694,9 +3378,6 @@ self.onmessage = async (n) => {
 
   // ===================== 常量与设备参数 =====================
   const API_BASE = 'https://api5-normal-sinfonlinea.fqnovel.com';
-  const HONGGUO_ACCOUNT_HOST = 'https://api5-normal-lq.fqnovel.com';
-  const LOGIN_COOKIE_NAMES = new Set(['sessionid', 'sessionid_ss', 'sid_tt', 'sid_guard', 'uid_tt', 'uid_tt_ss', 'passport_csrf_token', 'passport_csrf_token_default']);
-  const EXTRA_COOKIE_NAMES = new Set(['odin_tt', 'ttreq', 'store-region', 'store-region-src']);
   const QUALITY_OPTIONS = [
     { value: '360p', label: '360P 流畅' },
     { value: '480p', label: '480P 标清' },
@@ -3727,7 +3408,7 @@ self.onmessage = async (n) => {
       const fn = (typeof GM_xmlhttpRequest === 'function') ? GM_xmlhttpRequest : (typeof GM !== 'undefined' && GM.xmlHttpRequest ? GM.xmlHttpRequest.bind(GM) : null);
       if (!fn) { reject(new Error('GM_xmlhttpRequest 不可用，请确认已启用油猴脚本权限')); return; }
       try {
-        const req = {
+        fn({
           method: opt.method || 'GET',
           url: opt.url,
           headers: opt.headers || {},
@@ -3741,121 +3422,9 @@ self.onmessage = async (n) => {
           onerror: (e) => reject(new Error('网络请求失败' + (e && e.error ? ': ' + e.error : ''))),
           ontimeout: () => reject(new Error('请求超时')),
           onabort: () => reject(new Error('请求已取消')),
-        };
-        if (opt.anonymous) req.anonymous = true;
-        if (opt.cookie) req.cookie = opt.cookie;
-        fn(req);
+        });
       } catch (e) { reject(e); }
     });
-  }
-
-  // ===================== 账号会话读取（同步红果网站登录状态至 App 接口） =====================
-  let sessionCache = null;
-
-  function listCookiesForUrl(url) {
-    return new Promise((resolve) => {
-      let settled = false;
-      const done = (val) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        resolve(Array.isArray(val) ? val : []);
-      };
-      const timer = setTimeout(() => done([]), 1000);
-      try {
-        if (typeof GM_cookie !== 'undefined' && GM_cookie && typeof GM_cookie.list === 'function') {
-          GM_cookie.list({ url }, (cookies, err) => {
-            if (err || !Array.isArray(cookies)) done([]);
-            else done(cookies);
-          });
-          return;
-        }
-        if (typeof GM !== 'undefined' && GM && GM.cookie && typeof GM.cookie.list === 'function') {
-          Promise.resolve(GM.cookie.list({ url })).then((cookies) => done(cookies), () => done([]));
-          return;
-        }
-      } catch (e) {}
-      done([]);
-    });
-  }
-
-  function hasCookieReader() {
-    try {
-      return !!(
-        (typeof GM_cookie !== 'undefined' && GM_cookie && typeof GM_cookie.list === 'function') ||
-        (typeof GM !== 'undefined' && GM && GM.cookie && typeof GM.cookie.list === 'function')
-      );
-    } catch (e) { return false; }
-  }
-
-  async function fetchJsonWithTimeout(url, timeoutMs) {
-    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const t = ac ? setTimeout(() => { try { ac.abort(); } catch (e) {} }, timeoutMs || 2500) : 0;
-    try {
-      const r = await fetch(url, { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' }, signal: ac ? ac.signal : undefined });
-      if (!r.ok) return null;
-      return await r.json();
-    } catch (e) {
-      return null;
-    } finally {
-      if (t) clearTimeout(t);
-    }
-  }
-
-  async function fetchSiteProfile() {
-    const j1 = await fetchJsonWithTimeout('/api/pc/profile', 2500);
-    if (j1 && j1.profile && j1.profile.userId) return j1.profile;
-    const j2 = await fetchJsonWithTimeout('/passport/account/info/v2/', 2500);
-    const d = j2 && j2.data;
-    if (j2 && j2.message === 'success' && d && (d.user_id_str || d.user_id)) {
-      return { userId: String(d.user_id_str || d.user_id), nickname: d.screen_name || d.name || '' };
-    }
-    return null;
-  }
-
-  async function getAccountSession(force) {
-    if (!force && sessionCache && Date.now() - sessionCache.ts < 12000) return sessionCache;
-    const originUrl = (location && location.origin ? location.origin : 'https://hongguoduanju.com') + '/';
-    const [webCookies, profile] = await Promise.all([
-      listCookiesForUrl(originUrl),
-      fetchSiteProfile(),
-    ]);
-    const map = new Map();
-    const ingest = (name, value) => {
-      if (!name || value == null || value === '') return;
-      if (!LOGIN_COOKIE_NAMES.has(name) && !EXTRA_COOKIE_NAMES.has(name)) return;
-      if (!map.has(name)) map.set(name, String(value));
-    };
-    for (const c of webCookies) ingest(c && c.name, c && c.value);
-    try {
-      for (const part of String(document.cookie || '').split(';')) {
-        const idx = part.indexOf('=');
-        if (idx <= 0) continue;
-        ingest(part.slice(0, idx).trim(), part.slice(idx + 1).trim());
-      }
-    } catch (e) {}
-    const hasSession = !!(map.get('sessionid') || map.get('sessionid_ss') || map.get('sid_tt'));
-    const cookiePairs = [];
-    for (const [k, v] of map.entries()) cookiePairs.push(k + '=' + v);
-    const uid = (profile && profile.userId ? String(profile.userId) : '') || (map.get('uid_tt') ? String(map.get('uid_tt')) : '');
-    const out = {
-      ts: Date.now(),
-      loggedInSite: !!(profile && profile.userId),
-      hasSession,
-      cookieReaderSupported: hasCookieReader(),
-      uid,
-      profile,
-      cookieHeader: cookiePairs.join('; '),
-      csrfToken: map.get('passport_csrf_token') || map.get('passport_csrf_token_default') || '',
-      storeRegion: map.get('store-region') || '',
-      storeRegionSrc: map.get('store-region-src') || '',
-    };
-    sessionCache = out;
-    return out;
-  }
-
-  function invalidateSessionCache() {
-    sessionCache = null;
   }
 
   async function appPost(path, payload) {
@@ -3870,50 +3439,6 @@ self.onmessage = async (n) => {
     try { j = JSON.parse(text); } catch (e) { throw new Error('App 接口返回解析失败（HTTP ' + r.status + '）'); }
     if (j.code !== 0) throw new Error('App 接口错误 ' + j.code + '：' + (j.message || '未知错误'));
     return j.data || j;
-  }
-
-  async function sendHongguoSignedReq(method, path, sess, opts, useCookieProp) {
-    const isPost = String(method || 'GET').toUpperCase() === 'POST';
-    const bodyText = isPost && opts.body != null ? (typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body)) : '';
-    const bodyBytes = isPost && bodyText ? new TextEncoder().encode(bodyText) : null;
-    const signed = signer8662.signRequest(opts.extra || {}, Date.now(), deviceId, installId, cdid, openudid, bodyBytes);
-    const headers = Object.assign({}, signed.headers);
-    if (sess.csrfToken) headers['X-TT-Passport-Csrf-Token'] = sess.csrfToken;
-    if (sess.storeRegion && /^[a-z]{2}(?:-[a-z0-9]{1,10})?$/.test(sess.storeRegion)) {
-      headers['X-TT-Store-Region'] = sess.storeRegion;
-      if (sess.storeRegionSrc === 'did' || sess.storeRegionSrc === 'uid') headers['X-TT-Store-Region-Src'] = sess.storeRegionSrc;
-    }
-    const reqOpt = {
-      method: isPost ? 'POST' : 'GET',
-      url: HONGGUO_ACCOUNT_HOST + path + '?' + signed.query,
-      headers,
-      data: isPost ? bodyText : undefined,
-      responseType: 'text',
-      timeout: 20000,
-      anonymous: true,
-    };
-    if (useCookieProp) reqOpt.cookie = sess.cookieHeader;
-    else headers.Cookie = sess.cookieHeader;
-    const r = await gmReq(reqOpt);
-    const text = r.responseText || r.response || '';
-    try { return JSON.parse(text); } catch (e) { throw new Error('红果账号接口返回解析失败（HTTP ' + r.status + '）'); }
-  }
-
-  async function hongguoAppReq(method, path, opts) {
-    opts = opts || {};
-    const sess = opts.session || await getAccountSession(!!opts.forceSession);
-    if (!sess.hasSession) {
-      const err = new Error(sess.loggedInSite ? '未能读取账号 Cookie' : '请先登录红果账号');
-      err.code = sess.loggedInSite ? 'COOKIE_UNAVAILABLE' : 'NOT_LOGGED_IN';
-      throw err;
-    }
-    const isTM = typeof GM_info !== 'undefined' && /Tampermonkey/i.test(GM_info.scriptHandler || '');
-    const j = await sendHongguoSignedReq(method, path, sess, opts, isTM);
-    const code = extractResponseCode(j);
-    if (isTM && code === '1009') {
-      return sendHongguoSignedReq(method, path, sess, opts, false);
-    }
-    return j;
   }
 
   const detailCache = new Map();
@@ -3935,10 +3460,9 @@ self.onmessage = async (n) => {
       title: e.title || e.video_title || '',
       duration: Number(e.duration || 0),
       cover: e.cover || e.cover_url || '',
-      // App 详情里每集自带点赞数 / 评论数 / 点赞状态
+      // App 详情里每集自带点赞数 / 评论数（用于网页右下角互动栏跟随 App 当前集刷新）
       diggCount: e.digged_count != null ? Number(e.digged_count) : (e.digg_count != null ? Number(e.digg_count) : null),
       commentCount: e.comment_count != null ? Number(e.comment_count) : null,
-      userDigg: !!e.user_digg,
     })).filter(e => e.vid && e.vid !== 'undefined' && e.vid !== 'null');
     if (!eps.length) throw new Error('未获取到剧集列表');
     eps.sort((a, b) => a.index - b.index);
@@ -4495,45 +4019,27 @@ self.onmessage = async (n) => {
     audioHealAt: 0, lastGoodTime: 0, lastGoodAt: 0, healResume: false, healPlayingSince: 0,
     // 剧集记忆自动恢复的进行中状态：{ seriesId, href, targetIndex, vid, token, startCur, timer }
     mem: null,
-    // 账号同步状态：追剧（收藏）与爱心（点赞）
-    acctSocial: null,
-    acctSyncSeq: 0,
-    allowLoginModalUntil: 0,
-    loginPollTimer: 0,
-    detectedFreeLimit: null,
   };
   const boundVideos = new WeakSet();
   // 站点对游客会在 play 事件里立刻 pause 视频；脚本主动开播/续播时短暂屏蔽外部 pause 调用，避免被站点拦停
-  (function patchMediaProto() {
-    const protos = [];
-    try { if (typeof HTMLMediaElement !== 'undefined' && HTMLMediaElement.prototype) protos.push(HTMLMediaElement.prototype); } catch (e) {}
-    try {
-      const uw = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : null;
-      if (uw && uw.HTMLMediaElement && uw.HTMLMediaElement.prototype && protos.indexOf(uw.HTMLMediaElement.prototype) === -1) {
-        protos.push(uw.HTMLMediaElement.prototype);
+  try {
+    const _origPause = HTMLMediaElement.prototype.pause;
+    HTMLMediaElement.prototype.pause = function () {
+      if (S.active && this === S.video && S.shieldPause && !S.selfPause) return;
+      return _origPause.apply(this, arguments);
+    };
+    // 用户点原生播放键/空格等恢复播放时，xgplayer 会调 video.play()，站点游客拦截随即同步 pause；这里在放行 play 前先张开护盾
+    const _origPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (S.active && this === S.video && !S.selfPlay) {
+        S.shieldPause = true;
+        S.shieldUntil = performance.now() + 800;
+        S.wantPlay = true;
+        S.started = true;
       }
-    } catch (e) {}
-    for (const proto of protos) {
-      try {
-        const _origPause = proto.pause;
-        proto.pause = function () {
-          if (S.active && this === S.video && S.shieldPause && !S.selfPause) return;
-          return _origPause.apply(this, arguments);
-        };
-        // 用户点原生播放键/空格等恢复播放时，xgplayer 会调 video.play()，站点游客拦截随即同步 pause；这里在放行 play 前先张开护盾
-        const _origPlay = proto.play;
-        proto.play = function () {
-          if (S.active && this === S.video && !S.selfPlay) {
-            S.shieldPause = true;
-            S.shieldUntil = performance.now() + 800;
-            S.wantPlay = true;
-            S.started = true;
-          }
-          return _origPlay.apply(this, arguments);
-        };
-      } catch (e) {}
-    }
-  })();
+      return _origPlay.apply(this, arguments);
+    };
+  } catch (e) {}
 
   try { installNetPatch(); } catch (e) {}
 
@@ -5051,7 +4557,6 @@ self.onmessage = async (n) => {
       '.hg2-badge.hg2-show{display:block;}',
       '.hg2-toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);z-index:13;max-width:78%;pointer-events:none;background:rgba(20,20,22,.88);color:#fff;font-size:13px;line-height:20px;padding:8px 16px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.35);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;text-align:center;display:none;}',
       '.hg2-toast.hg2-show{display:block;}',
-      '.hg2-toast.hg2-toast-fixed{position:fixed;left:50%;bottom:84px;z-index:2147483647;}',
       '.hg2-toast.hg2-click{pointer-events:auto;cursor:pointer;}',
       // 清晰度菜单（App 源自建：点哪档精确切哪档，替代原先点一下自动循环切档）
       // pointer-events:auto 必须显式给：xgplayer 根节点本身常是 pointer-events:none（只给控制条子节点单独放开），否则菜单虽然看得见却全被穿透成点视频
@@ -5062,27 +4567,19 @@ self.onmessage = async (n) => {
       '.hg2-qmenu .hg2-qmenu-item.hg2-qmenu-active::after{content:"\\2713";font-size:12px;line-height:1;margin-left:10px;}',
       '.hg2-qmenu .hg2-qmenu-tip{padding:9px 14px;font-size:12px !important;line-height:20px;color:rgba(255,255,255,.65);white-space:nowrap;text-align:center;font-family:inherit;}',
       '.hg2-qmenu .hg2-qmenu-tip.hg2-qmenu-err{color:rgb(250,119,5);cursor:pointer;}',
-      'html.hg2-active:not(.hg2-allow-login) div[class*="pc-backdrop"]:has(> div[class*="pc-login-dialog"]){display:none !important;}',
+      'html.hg2-active div[class*="pc-backdrop"]:has(> div[class*="pc-login-dialog"]){display:none !important;}',
       // 选集高亮完全照搬站点原生激活态（实测：按钮底 rgba(250,119,5,.1)、圆角 8px；数字 rgb(250,119,5)、字重 500）
       // App 源正在播哪一集，就把原生激活态“挪”到哪一集；站点自己记住的旧集（进 App 模式前那一集）恢复成未选中样式
-      'html.hg2-active button[class*="pc-episode"].hg2-ep-active,html.hg2-active button[class*="m-episode"].hg2-ep-active,html.hg2-active [class*="pc-episodes-"] > button.hg2-ep-active{outline:none !important;background:rgba(250,119,5,.1) !important;border-radius:8px !important;color:rgb(250,119,5) !important;}',
-      'button[class*="pc-episode"].hg2-ep-active > span[class*="pc-episode-text"],button[class*="m-episode"].hg2-ep-active > [class*="m-episode-text"]{color:rgb(250,119,5) !important;font-weight:500 !important;}',
-      // 移除每一集左上角的锁图标（覆盖标准播放页、摘要模式、新版/推荐流选集栅格、移动端布局及所有锁定图标图片）
-      'button[class*="pc-episode"] [class*="pc-lock-container"],button[class*="pc-episode"] [class*="pc-lock"],button[class*="pc-episode"] img[alt="已锁定"],[class*="pc-episodes"] [class*="pc-lock-container"],[class*="pc-episodes"] [class*="pc-lock"],[class*="pc-episodes"] [class*="pc-episodeLock"],[class*="pc-episodes"] [class*="pc-episodeSummaryLock"],[class*="pc-episodes"] img[alt="已锁定"],[class*="pc-episodes"] img[src*="lock."],[class*="pc-episodeLock"],[class*="pc-episodeSummaryLock"],[class*="m-lock-container"],[class*="m-lock-"]{display:none !important;}',
-      // 追剧（收藏）与爱心（点赞）激活态高亮
-      'button.hg2-social-fav-active svg path{fill:#ffb800 !important;}',
-      'button.hg2-social-fav-active > span:last-child{color:#ffb800 !important;}',
-      'button.hg2-social-like-active svg path{fill:#fe2c55 !important;}',
-      'button.hg2-social-like-active > span:last-child{color:#fe2c55 !important;}',
-      'button[class*="pc-hero-btn-favorite"].hg2-social-fav-active svg path{fill:#ffb800 !important;}',
-      'button[class*="pc-hero-btn-favorite"].hg2-social-fav-active{border-color:rgba(255,184,0,.55) !important;color:#ffb800 !important;}',
+      'html.hg2-active button[class*="pc-episode"].hg2-ep-active{outline:none !important;background:rgba(250,119,5,.1) !important;border-radius:8px !important;}',
+      'button[class*="pc-episode"].hg2-ep-active > span[class*="pc-episode-text"]{color:rgb(250,119,5) !important;font-weight:500 !important;}',
+      'button[class*="pc-episode"].hg2-ep-active [class*="pc-lock-container"]{display:none !important;}',
       // 音量条悬停桥：宽屏布局下原生音量滑块底边距按钮顶边约 44px，鼠标上移经过空隙时 xgplayer 会判定 mouseleave 直接收起滑块。
       // 给音量按钮挂一个向上的透明热区（伪元素属于按钮本身，指针经空隙/滑块时不会离开按钮），滑块与图标置于热区之上保持可点可拖。
       '.xgplayer-volume::before{content:"";position:absolute;left:50%;bottom:0;width:84px;height:280px;transform:translateX(-50%);z-index:0;}',
       '.xgplayer-volume>.xgplayer-slider{z-index:1;}',
       '.xgplayer-volume>.xgplayer-icon{position:relative;z-index:1;}',
-      'html.hg2-active button[class*="pc-episode"][class*="pc-episode-active"]:not(.hg2-ep-active),html.hg2-active button[class*="m-episode"][class*="m-episode-active"]:not(.hg2-ep-active),html.hg2-active [class*="pc-episodes-"] > button[aria-current="true"]:not(.hg2-ep-active){background:rgba(255,255,255,.08) !important;color:rgb(255,255,255) !important;}',
-      'html.hg2-active button[class*="pc-episode"][class*="pc-episode-active"]:not(.hg2-ep-active) > span[class*="pc-episode-text"],html.hg2-active button[class*="m-episode"][class*="m-episode-active"]:not(.hg2-ep-active) > [class*="m-episode-text"]{color:rgb(255,255,255) !important;font-weight:400 !important;}',
+      'html.hg2-active button[class*="pc-episode"][class*="pc-episode-active"]:not(.hg2-ep-active){background:rgba(255,255,255,.08) !important;}',
+      'html.hg2-active button[class*="pc-episode"][class*="pc-episode-active"]:not(.hg2-ep-active) > span[class*="pc-episode-text"]{color:rgb(255,255,255) !important;font-weight:400 !important;}',
       // App 模式隐藏站点顶栏“下载 APP”弹出的二维码气泡：它绝对定位悬浮在右侧面板之上，会挡住评论“加载更多”等按钮
       'html.hg2-active #desktop-download-popover,html.hg2-active [class*="pc-popover"][id*="download"]{display:none !important;}',
       // App 集评论接管：自有滚动容器沿用原生 scroll 类名，这里只补我们自建的少量节点样式
@@ -5368,8 +4865,7 @@ self.onmessage = async (n) => {
 
   function showToast(text, opts) {
     opts = opts || {};
-    const host = S.root || getVideoRoot().root || document.body || document.documentElement;
-    if (!host) return;
+    if (!S.root) return;
     if (!S.toast) {
       const t = document.createElement('div');
       t.className = 'hg2-toast';
@@ -5380,8 +4876,7 @@ self.onmessage = async (n) => {
       });
       S.toast = t;
     }
-    if (S.toast.parentNode !== host) host.appendChild(S.toast);
-    S.toast.classList.toggle('hg2-toast-fixed', host === document.body || host === document.documentElement);
+    if (S.toast.parentNode !== S.root) S.root.appendChild(S.toast);
     S.toast.textContent = text || '';
     S.toast.classList.add('hg2-show');
     S.toastClick = opts.onClick || null;
@@ -5410,64 +4905,7 @@ self.onmessage = async (n) => {
   }
 
   // ===================== 站点弹窗清理 =====================
-  function allowSiteLoginModal(ms) {
-    S.allowLoginModalUntil = performance.now() + (ms || 120000);
-    document.documentElement.classList.add('hg2-allow-login');
-  }
-
-  function clearSiteLoginAllowanceIfIdle() {
-    if (!S.allowLoginModalUntil) return;
-    if (performance.now() > S.allowLoginModalUntil && !siteLoginDialogOpen()) {
-      S.allowLoginModalUntil = 0;
-      document.documentElement.classList.remove('hg2-allow-login');
-    }
-  }
-
-  function watchLoginCompletion() {
-    clearInterval(S.loginPollTimer);
-    const deadline = performance.now() + 180000;
-    S.loginPollTimer = setInterval(async () => {
-      if (performance.now() > deadline) { clearInterval(S.loginPollTimer); S.loginPollTimer = 0; return; }
-      try {
-        const sess = await getAccountSession(true);
-        if (sess.loggedInSite || sess.hasSession) {
-          clearInterval(S.loginPollTimer);
-          S.loginPollTimer = 0;
-          S.allowLoginModalUntil = 0;
-          document.documentElement.classList.remove('hg2-allow-login');
-          const sid = S.seriesId || getSeriesIdFromUrl();
-          if (sid) {
-            detailCache.delete(String(sid));
-            S.detail = null;
-            S.detailPromise = null;
-            syncAccountSocialState(String(sid), true);
-          }
-          showToast('红果账号已登录，已开启追剧与爱心同步', { duration: 2400 });
-        }
-      } catch (e) {}
-    }, 1500);
-  }
-
-  function openSiteLoginDialog(reasonText) {
-    allowSiteLoginModal(180000);
-    let btn = null;
-    try {
-      const candidates = Array.from(document.querySelectorAll('button[class*="pc-entry"], button.login-button, header button'));
-      btn = candidates.find((b) => /^\s*登录\s*$/.test(b.textContent || '')) || null;
-    } catch (e) {}
-    if (btn) {
-      S.internalClick = true;
-      try { btn.click(); } catch (e) {} finally { S.internalClick = false; }
-      watchLoginCompletion();
-      if (reasonText) showToast(reasonText, { duration: 2600 });
-      return true;
-    }
-    showToast(reasonText || '请先点击页面右上角“登录”后再操作', { duration: 3200 });
-    return false;
-  }
-
   function closeGuideModal() {
-    clearSiteLoginAllowanceIfIdle();
     let nodes;
     try { nodes = document.querySelectorAll('div[class*="pc-content-active"]'); } catch (e) { return; }
     for (const n of nodes) {
@@ -5475,9 +4913,7 @@ self.onmessage = async (n) => {
       if (r.width < 10 || r.height < 10) continue;
       const txt = n.textContent || '';
       const isLogin = /登录发现更多精彩|验证码登录|获取验证码/.test(txt);
-      if (isLogin) {
-        if (!S.active || S.allowLoginModalUntil > performance.now() || document.documentElement.classList.contains('hg2-allow-login')) continue;
-      } // 脚本接管播放时顺手关掉站点自动弹出的登录引导；用户主动点击登录或未接管时保留
+      if (isLogin) { if (!S.active) continue; } // 脚本接管播放时顺手关掉站点弹出的登录引导；未接管时保留
       else if (!/扫码|下载红果|红果短剧App|海量热门/.test(txt)) continue;
       const btn = n.querySelector('button[class*="pc-close"]');
       if (btn) { try { btn.click(); } catch (e) {} }
@@ -5727,9 +5163,10 @@ self.onmessage = async (n) => {
     if (S.ep) loadEpisode(S.ep, { autoplay: true, startAt: S.startAt || 0 });
   }
 
-  // ===================== 右下角互动栏计数与追剧/爱心账号同步 =====================
-  // 1) App 集下使用 App 详情点赞数 + pc/comments 评论总数覆盖站点 SSR 计数；
-  // 2) 无论原生免费集还是 App 集，点击追剧（收藏）/ 爱心（点赞）均直连红果账号云端接口，与手机端红果 App 实时同步。
+  // ===================== 右下角互动栏计数（跟随 App 当前集） =====================
+  // 站点 SSR 的“评论 / 点赞”数字挂在原生免费集上；脚本切到 App 集后站点不会重取互动数据，
+  // 这里用 App 详情里的当前集点赞数 + pc/comments 返回的当前集评论总数重写这两个按钮的可见数字。
+  // 收藏是整部剧的 series_favorite_count（与集无关），保持原生不动。
   const railCountFmt = (function () {
     try { return new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 }); } catch (e) { return null; }
   })();
@@ -5742,271 +5179,34 @@ self.onmessage = async (n) => {
     return v >= 10000 ? (Math.round(v / 1000) / 10) + '万' : String(v);
   }
 
-  function ensureAcctSocial(seriesId) {
-    const sid = String(seriesId || S.seriesId || getSeriesIdFromUrl() || '');
-    if (!sid) return null;
-    if (!S.acctSocial || S.acctSocial.seriesId !== sid) {
-      S.acctSocial = {
-        seriesId: sid,
-        uid: '',
-        favorited: null,
-        favCountDelta: 0,
-        likedVids: new Set(),
-        unlikedVids: new Set(),
-        likeDeltas: new Map(),
-        favBusy: false,
-        likeBusy: false,
-        shelfLoaded: false,
-        likesLoaded: false,
-      };
-    }
-    return S.acctSocial;
-  }
-
-  function getActiveEpisodeMeta() {
-    if (S.active && S.ep) return S.ep;
-    const sid = S.seriesId || getSeriesIdFromUrl();
-    if (!sid || !S.detail || String(S.detail.seriesId) !== String(sid)) return null;
-    const eps = S.detail.eps || [];
-    if (!eps.length) return null;
-    const cur = nativeCurrentIndex();
-    if (cur) {
-      const hit = eps.find((e) => Number(e.index) === Number(cur));
-      if (hit) return hit;
-    }
-    const vid = getVidFromUrl();
-    if (vid) {
-      const norm = (v) => String(v == null ? '' : v).replace(/^v\d+_/, '');
-      const hit = eps.find((e) => String(e.vid) === String(vid) || norm(e.vid) === norm(vid));
-      if (hit) return hit;
-    }
-    return eps[0] || null;
-  }
-
-  async function resolveCurrentEpisode(seriesId) {
-    const cur = getActiveEpisodeMeta();
-    if (cur && /^\d+$/.test(String(cur.vid || ''))) return cur;
-    const detail = await ensureDetail(String(seriesId));
-    const eps = (detail && detail.eps) || [];
-    const idx = nativeCurrentIndex() || 1;
-    const hit = eps.find((e) => Number(e.index) === Number(idx)) || eps[0];
-    if (!hit || !hit.vid) throw new Error('未能定位当前分集编号');
-    return hit;
-  }
-
-  function isEpisodeLiked(ep) {
-    if (!ep || !ep.vid) return false;
-    const vid = String(ep.vid);
-    const st = S.acctSocial;
-    if (st) {
-      if (st.likedVids.has(vid)) return true;
-      if (st.unlikedVids.has(vid)) return false;
-    }
-    return !!ep.userDigg;
-  }
-
-  function extractResponseCode(j) {
-    if (!j || typeof j !== 'object') return null;
-    const d = j.data;
-    if (d && typeof d === 'object' && d.error_code != null && String(d.error_code) !== '0') return String(d.error_code);
-    if (j.error_code != null && String(j.error_code) !== '0') return String(j.error_code);
-    if (j.code != null) return String(j.code);
-    return null;
-  }
-
-  function parseShelfContainsSeries(payload, seriesId) {
-    const data = payload && payload.data;
-    if (!data || !Array.isArray(data.video_shelf_info)) return null;
-    const sid = String(seriesId);
-    for (const row of data.video_shelf_info) {
-      if (!row || typeof row !== 'object') continue;
-      const v = row.video_data && typeof row.video_data === 'object' ? row.video_data : row;
-      const id = String(v.series_id_str || v.series_id || row.series_id || '');
-      if (id === sid) return true;
-    }
-    return false;
-  }
-
-  async function fetchWebBookshelfContains(seriesId) {
-    try {
-      const r = await fetch('/api/pc/bookshelf-list?offset=0&count=100', { method: 'GET', credentials: 'include', headers: { Accept: 'application/json' } });
-      if (!r.ok) return null;
-      const j = await r.json();
-      const items = j && j.data && Array.isArray(j.data.items) ? j.data.items : null;
-      if (!items) return null;
-      const sid = String(seriesId);
-      if (items.some((it) => it && String(it.series_id) === sid)) return true;
-      if (!j.data.has_more) return false;
-    } catch (e) {}
-    return null;
-  }
-
-  async function syncAccountSocialState(seriesId, force) {
-    const sid = String(seriesId || S.seriesId || getSeriesIdFromUrl() || '');
-    if (!sid) return;
-    const st = ensureAcctSocial(sid);
-    if (!st) return;
-    if (!force && st.shelfLoaded && st.likesLoaded) return;
-    const seq = ++S.acctSyncSeq;
-    let sess;
-    try { sess = await getAccountSession(!!force); } catch (e) { return; }
-    if (seq !== S.acctSyncSeq) return;
-    if (!sess || !sess.hasSession) {
-      st.uid = '';
-      if (sess && sess.loggedInSite) {
-        const webFav = await fetchWebBookshelfContains(sid);
-        if (seq !== S.acctSyncSeq) return;
-        if (typeof webFav === 'boolean') { st.favorited = webFav; st.shelfLoaded = true; syncSocialRail(); }
-      }
-      return;
-    }
-    st.uid = sess.uid || '';
-    const tasks = [];
-    tasks.push(
-      hongguoAppReq('GET', '/reading/bookapi/bookshelf/video/list/v', { session: sess }).then(async (j) => {
-        if (seq !== S.acctSyncSeq || st.seriesId !== sid) return;
-        const code = extractResponseCode(j);
-        if (code && code !== '0') return;
-        let fav = parseShelfContainsSeries(j, sid);
-        if (fav === false) {
-          const webFav = await fetchWebBookshelfContains(sid);
-          if (webFav === true) fav = true;
-        }
-        if (typeof fav === 'boolean') {
-          st.favorited = fav;
-          st.favCountDelta = 0;
-          st.shelfLoaded = true;
-        }
-      }).catch(() => {})
-    );
-    tasks.push(
-      hongguoAppReq('GET', '/reading/ugc/action/mget/v', {
-        session: sess,
-        extra: { object_type_list: '6,15,10', action_type: '3', offset: '0', count: '100' },
-      }).then((j) => {
-        if (seq !== S.acctSyncSeq || st.seriesId !== sid) return;
-        const code = extractResponseCode(j);
-        if (code && code !== '0') return;
-        const list = j && j.data && Array.isArray(j.data.mixed_data_list) ? j.data.mixed_data_list : [];
-        for (const row of list) {
-          const v = row && row.video_data;
-          if (!v || typeof v !== 'object') continue;
-          const vid = String(v.vid || v.video_id || '');
-          if (vid) {
-            st.likedVids.add(vid);
-            st.unlikedVids.delete(vid);
-          }
-        }
-        st.likesLoaded = true;
-      }).catch(() => {})
-    );
-    await Promise.all(tasks);
-    if (seq === S.acctSyncSeq) syncSocialRail();
-  }
-
-  function applyRailOverride(btn, text, val, kind) {
-    const spans = Array.from(btn.children).filter((x) => x.tagName === 'SPAN');
-    let mine = spans.find((x) => x.classList.contains('hg2-rail-count')) || null;
-    const orig = spans.find((x) => x !== mine && !x.classList.contains('hg2-rail-count')) || null;
-    if (!orig && !mine) return;
-    if (orig && !orig.classList.contains('hg2-rail-hide')) orig.classList.add('hg2-rail-hide');
-    if (!mine && orig) {
-      mine = document.createElement('span');
-      mine.className = 'hg2-rail-count';
-      orig.insertAdjacentElement('afterend', mine);
-    }
-    if (!mine) return;
-    if (mine.textContent !== text) mine.textContent = text;
-    if (mine.getAttribute('data-hg2-count') !== String(val)) {
-      mine.setAttribute('data-hg2-count', String(val));
-      btn.setAttribute('data-hg2-rail', kind);
-    }
-  }
-
-  function removeRailOverride(btn) {
-    const mine = btn.querySelector('.hg2-rail-count');
-    if (mine && mine.parentNode) mine.parentNode.removeChild(mine);
-    const orig = btn.querySelector('.hg2-rail-hide');
-    if (orig) orig.classList.remove('hg2-rail-hide');
-    if (btn.hasAttribute('data-hg2-rail')) btn.removeAttribute('data-hg2-rail');
-  }
-
-  function adjustButtonCountText(btn, delta, kind, fallbackLabel) {
-    const spans = Array.from(btn.children).filter((x) => x.tagName === 'SPAN');
-    const orig = spans.find((x) => !x.classList.contains('hg2-rail-count')) || null;
-    if (!orig) return;
-    if (!delta) { removeRailOverride(btn); return; }
-    const raw = (orig.textContent || '').trim();
-    if (/^\d+$/.test(raw)) {
-      const next = Math.max(0, Number(raw) + delta);
-      const text = next > 0 ? fmtRailCount(next, fallbackLabel) : fallbackLabel;
-      applyRailOverride(btn, text, next, kind);
-    } else if (raw === fallbackLabel && delta > 0) {
-      applyRailOverride(btn, '1', 1, kind);
-    }
-  }
-
   function syncSocialRail() {
-    const sid = S.seriesId || getSeriesIdFromUrl();
-    const st = sid ? ensureAcctSocial(sid) : null;
-    const ep = getActiveEpisodeMeta();
-
-    // 详情页追剧（收藏）按钮状态同步
-    if (st) {
-      let heroFavBtns = [];
-      try { heroFavBtns = Array.from(document.querySelectorAll('button[class*="pc-hero-btn-favorite"]')); } catch (e) {}
-      for (const btn of heroFavBtns) {
-        const on = st.favorited === true;
-        if (btn.classList.contains('hg2-social-fav-active') !== on) btn.classList.toggle('hg2-social-fav-active', on);
-      }
-    }
-
+    if (!S.active || !S.ep) return;
     let btns;
-    try {
-      btns = Array.from(document.querySelectorAll(
-        '[class*="pc-social"] button[aria-label="收藏"],' +
-        '[class*="pc-social"] button[aria-label="评论"],' +
-        '[class*="pc-social"] button[aria-label="点赞"],' +
-        '[class*="m-social-actions"] button[aria-label^="收藏"],' +
-        '[class*="m-social-actions"] button[aria-label^="点赞"]'
-      ));
-    } catch (e) { return; }
+    try { btns = Array.from(document.querySelectorAll('div[class*="pc-social"] button[aria-label="评论"],div[class*="pc-social"] button[aria-label="点赞"]')); } catch (e) { return; }
     if (!btns.length) return;
-
-    const sameVid = S.active && S.ep && S.social && String(S.social.vid) === String(S.ep.vid);
-    const cmtTotal = S.active && S.ep ? (sameVid && S.social.commentTotal != null ? S.social.commentTotal : (S.ep.commentCount != null ? S.ep.commentCount : null)) : null;
-    const baseDigg = S.active && S.ep ? (sameVid && S.social.diggCount != null ? S.social.diggCount : (S.ep.diggCount != null ? S.ep.diggCount : null)) : null;
-    const epVid = ep && ep.vid ? String(ep.vid) : '';
-    const likeDelta = (st && epVid && st.likeDeltas.get(epVid)) || 0;
-    const liked = isEpisodeLiked(ep);
-    const favorited = !!(st && st.favorited === true);
-
+    const sameVid = S.social && String(S.social.vid) === String(S.ep.vid);
+    const cmtTotal = sameVid && S.social.commentTotal != null ? S.social.commentTotal : (S.ep.commentCount != null ? S.ep.commentCount : null);
+    const diggTotal = sameVid && S.social.diggCount != null ? S.social.diggCount : (S.ep.diggCount != null ? S.ep.diggCount : null);
     for (const btn of btns) {
-      const label = btn.getAttribute('aria-label') || '';
-      const isFav = label === '收藏' || label.indexOf('收藏') === 0;
-      const isLike = label === '点赞' || label.indexOf('点赞') === 0;
-      if (isFav) {
-        if (btn.classList.contains('hg2-social-fav-active') !== favorited) btn.classList.toggle('hg2-social-fav-active', favorited);
-        if (st && st.favCountDelta) adjustButtonCountText(btn, st.favCountDelta, 'fav', '收藏');
-        else removeRailOverride(btn);
-        continue;
+      const isLike = btn.getAttribute('aria-label') === '点赞';
+      const val = isLike ? diggTotal : cmtTotal;
+      const text = fmtRailCount(val, '');
+      if (!text) continue;
+      const spans = Array.from(btn.children).filter((x) => x.tagName === 'SPAN');
+      let mine = spans.find((x) => x.classList.contains('hg2-rail-count')) || null;
+      const orig = spans.find((x) => x !== mine && !x.classList.contains('hg2-rail-count')) || null;
+      if (!orig && !mine) continue; // 结构还没就绪（例如表情/懒加载占位），下一轮再试
+      if (orig && !orig.classList.contains('hg2-rail-hide')) orig.classList.add('hg2-rail-hide');
+      if (!mine && orig) {
+        mine = document.createElement('span');
+        mine.className = 'hg2-rail-count';
+        orig.insertAdjacentElement('afterend', mine);
       }
-      if (isLike) {
-        if (btn.classList.contains('hg2-social-like-active') !== liked) btn.classList.toggle('hg2-social-like-active', liked);
-        if (S.active && S.ep) {
-          const val = baseDigg != null ? Math.max(0, Number(baseDigg) + likeDelta) : null;
-          const text = fmtRailCount(val, '');
-          if (text) applyRailOverride(btn, text, val, 'like');
-        } else if (likeDelta) {
-          adjustButtonCountText(btn, likeDelta, 'like', '点赞');
-        } else {
-          removeRailOverride(btn);
-        }
-        continue;
-      }
-      if (S.active && S.ep) {
-        const text = fmtRailCount(cmtTotal, '');
-        if (text) applyRailOverride(btn, text, cmtTotal, 'comment');
+      if (!mine) continue;
+      if (mine.textContent !== text) mine.textContent = text;
+      if (mine.getAttribute('data-hg2-count') !== String(val)) {
+        mine.setAttribute('data-hg2-count', String(val));
+        btn.setAttribute('data-hg2-rail', isLike ? 'like' : 'comment');
       }
     }
   }
@@ -6017,141 +5217,6 @@ self.onmessage = async (n) => {
       for (const el of Array.from(document.querySelectorAll('.hg2-rail-hide'))) el.classList.remove('hg2-rail-hide');
       for (const el of Array.from(document.querySelectorAll('button[data-hg2-rail]'))) el.removeAttribute('data-hg2-rail');
     } catch (e) {}
-  }
-
-  async function ensureAuthenticatedSessionForAction(actionLabel) {
-    const sess = await getAccountSession(true);
-    if (sess.hasSession) return sess;
-    if (!sess.loggedInSite) {
-      openSiteLoginDialog('请先登录红果账号，再' + actionLabel + '（同步至 App）');
-      return null;
-    }
-    showToast('已登录网页但未能读取账号 Cookie，请在 Tampermonkey 设置中允许访问 Cookie 后刷新重试', { duration: 4800 });
-    return null;
-  }
-
-  async function toggleSeriesFavorite() {
-    const sid = String(S.seriesId || getSeriesIdFromUrl() || '');
-    if (!sid) return;
-    const st = ensureAcctSocial(sid);
-    if (!st || st.favBusy) return;
-    st.favBusy = true;
-    try {
-      const sess = await ensureAuthenticatedSessionForAction('追剧');
-      if (!sess) return;
-      if (!st.shelfLoaded) {
-        try {
-          const check = await hongguoAppReq('GET', '/reading/bookapi/bookshelf/video/list/v', { session: sess });
-          const curFav = parseShelfContainsSeries(check, sid);
-          if (typeof curFav === 'boolean') { st.favorited = curFav; st.shelfLoaded = true; }
-        } catch (e) {}
-      }
-      const targetFav = !(st.favorited === true);
-      const res = await hongguoAppReq('POST', '/reading/bookapi/bookshelf/video/update/v', {
-        session: sess,
-        body: {
-          is_cancelled: false,
-          update_bookshelf_video_list: [{
-            book_id: sid,
-            book_type: 2,
-            modify_time: Date.now(),
-            video_shelf_operate_type: targetFav ? 0 : 1,
-          }],
-          shark_extra: {
-            enter_from: 'MainFragmentActivity',
-            previous_page: '',
-            page_list: 'MainFragmentActivity',
-            is_active_behavior: 'true',
-            inactive_type: '0',
-          },
-        },
-      });
-      const code = extractResponseCode(res);
-      if (code === '1009') {
-        invalidateSessionCache();
-        openSiteLoginDialog('红果账号会话已过期，请重新登录');
-        return;
-      }
-      if (code && code !== '0') throw new Error('错误码 ' + code + (res.message ? '：' + res.message : ''));
-      const wasFav = st.favorited === true;
-      st.favorited = targetFav;
-      st.shelfLoaded = true;
-      if (wasFav !== targetFav) st.favCountDelta = (st.favCountDelta || 0) + (targetFav ? 1 : -1);
-      syncSocialRail();
-      showToast(targetFav ? '已追剧（已同步到红果 App）' : '已取消追剧（已同步到红果 App）', { duration: 2200 });
-      setTimeout(() => { syncAccountSocialState(sid, true); }, 500);
-    } catch (e) {
-      showToast('追剧同步失败：' + (e && e.message ? e.message : e), { duration: 3200 });
-    } finally {
-      st.favBusy = false;
-    }
-  }
-
-  async function toggleEpisodeLike() {
-    const sid = String(S.seriesId || getSeriesIdFromUrl() || '');
-    if (!sid) return;
-    const st = ensureAcctSocial(sid);
-    if (!st || st.likeBusy) return;
-    st.likeBusy = true;
-    try {
-      const sess = await ensureAuthenticatedSessionForAction('点赞');
-      if (!sess) return;
-      const ep = await resolveCurrentEpisode(sid);
-      const vid = String(ep.vid);
-      const wasLiked = isEpisodeLiked(ep);
-      const targetLiked = !wasLiked;
-      const res = await hongguoAppReq('POST', '/novel/articleapi/do_action/v1/', {
-        session: sess,
-        body: {
-          action_type: targetLiked ? 3 : 4,
-          object_type: 6,
-          object_id: vid,
-          book_id: sid,
-          video_id: vid,
-          action_category: 0,
-          action_reason_remark: '',
-          has_aigc_content: false,
-          modify_count: 1,
-          business_param: {
-            shark_param: {
-              enter_from: 'ShortSeriesDetailActivity',
-              previous_page: 'MainFragmentActivity',
-              page_list: 'MainFragmentActivity,ShortSeriesDetailActivity',
-            },
-          },
-        },
-      });
-      const code = extractResponseCode(res);
-      if (code === '1009') {
-        invalidateSessionCache();
-        openSiteLoginDialog('红果账号会话已过期，请重新登录');
-        return;
-      }
-      if (code && code !== '0' && code !== '103007') {
-        throw new Error('错误码 ' + code + (res.message ? '：' + res.message : ''));
-      }
-      ep.userDigg = targetLiked;
-      if (targetLiked) {
-        st.likedVids.add(vid);
-        st.unlikedVids.delete(vid);
-      } else {
-        st.likedVids.delete(vid);
-        st.unlikedVids.add(vid);
-      }
-      if (code !== '103007' && wasLiked !== targetLiked) {
-        st.likeDeltas.set(vid, (st.likeDeltas.get(vid) || 0) + (targetLiked ? 1 : -1));
-      }
-      syncSocialRail();
-      if (code === '103007') {
-        showToast('已同步红果账号点赞状态', { duration: 1800 });
-      } else {
-        showToast(targetLiked ? '已点赞（已同步到红果 App）' : '已取消点赞（已同步到红果 App）', { duration: 2200 });
-      }
-    } catch (e) {
-      showToast('点赞同步失败：' + (e && e.message ? e.message : e), { duration: 3200 });
-    } finally {
-      st.likeBusy = false;
-    }
   }
 
   async function fetchRailTotal(vid) {
@@ -6275,88 +5340,20 @@ self.onmessage = async (n) => {
   }
 
   // ===================== 剧集列表与按钮 =====================
-  const EP_BTN_SELECTOR = 'button[class*="pc-episode"], button[class*="m-episode"], [class*="pc-episodes-"] > button, [class*="pc-episodesSummaryList"] > button';
-
-  function isEpisodeButton(el) {
-    if (!el || el.tagName !== 'BUTTON') return false;
-    const cls = typeof el.className === 'string' ? el.className : '';
-    if (/pc-seg-arrow/.test(cls)) return false;
-    if (/pc-episode|m-episode/.test(cls)) return true;
-    const parentCls = el.parentElement && typeof el.parentElement.className === 'string' ? el.parentElement.className : '';
-    return /pc-episodes-|pc-episodesSummaryList|m-episodes-/.test(parentCls);
-  }
-
-  function queryEpisodeButtons() {
-    try {
-      return Array.from(document.querySelectorAll(EP_BTN_SELECTOR)).filter(isEpisodeButton);
-    } catch (e) { return []; }
-  }
-
   function epIndexFromButton(btn) {
     if (!btn) return 0;
     const label = btn.getAttribute('aria-label') || '';
     const m = label.match(/第\s*(\d+)\s*集/);
     if (m) return Number(m[1]);
     const txt = (btn.textContent || '').replace(/\s+/g, '');
-    const m1 = txt.match(/^第\s*(\d+)\s*集/);
-    if (m1) return Number(m1[1]);
     const m2 = txt.match(/^\d+/);
     if (m2) return Number(m2[0]);
     return 0;
   }
 
-  function isEpisodeButtonLocked(btn) {
-    if (!btn) return false;
-    const label = btn.getAttribute('aria-label') || '';
-    if (/解锁|锁定|下载\s*App/i.test(label)) return true;
-    try {
-      return !!btn.querySelector('[class*="pc-lock"], [class*="pc-episodeLock"], [class*="pc-episodeSummaryLock"], [class*="m-lock-"], img[alt="已锁定"], img[src*="lock."]');
-    } catch (e) { return false; }
-  }
-
-  // 站点实际锁定边界（按钮上的锁标）。仅作“更早锁定”的补充；网页原生免费上限以 FREE_LIMIT 为准
-  function detectLockBoundary() {
-    const btns = queryEpisodeButtons();
-    if (!btns.length) return S.detectedFreeLimit != null ? S.detectedFreeLimit : FREE_LIMIT;
-    const unlocked = new Set();
-    const locked = new Set();
-    for (const b of btns) {
-      const idx = epIndexFromButton(b);
-      if (idx < 1) continue;
-      if (isEpisodeButtonLocked(b)) locked.add(idx);
-      else unlocked.add(idx);
-    }
-    for (const u of unlocked) {
-      if (locked.has(u + 1)) {
-        S.detectedFreeLimit = u;
-        return u;
-      }
-    }
-    if (locked.has(1)) {
-      S.detectedFreeLimit = 0;
-      return 0;
-    }
-    return S.detectedFreeLimit != null ? S.detectedFreeLimit : FREE_LIMIT;
-  }
-
-  // 与源脚本一致：第 FREE_LIMIT(5) 集以后一律走 App 源（站点对这些集会弹下载二维码）；
-  // 若站点把锁定边界提前（如只免费 3 集），则按更早的边界处理。
-  function detectFreeLimit() {
-    return Math.min(detectLockBoundary(), FREE_LIMIT);
-  }
-
-  function getFreeLimit() {
-    return detectFreeLimit();
-  }
-
   function siteCurrentIndex() {
     // 站点自己的“当前集”＝选集栏里带原生激活类的按钮（App 模式下脚本只用 CSS 压住它的样式，类名仍在，React 也一直认它是当前集）
-    const b = document.querySelector(
-      'button[class*="pc-episode"][class*="pc-episode-active"],' +
-      'button[class*="m-episode"][class*="m-episode-active"],' +
-      'button[class*="pc-episodeSummaryCardActive"],' +
-      '[class*="pc-episodes-"] > button[aria-current="true"]'
-    );
+    const b = document.querySelector('button[class*="pc-episode"][class*="pc-episode-active"]');
     const i = epIndexFromButton(b);
     if (i) return i;
     const vid = getVidFromUrl();
@@ -6369,11 +5366,10 @@ self.onmessage = async (n) => {
   }
 
   function markButtons(detail) {
-    const limit = detectFreeLimit();
-    const btns = queryEpisodeButtons();
+    const btns = document.querySelectorAll('button[class*="pc-episode"]');
     for (const btn of btns) {
       const idx = epIndexFromButton(btn);
-      if (idx >= 1 && (isEpisodeButtonLocked(btn) || idx > limit)) {
+      if (idx > FREE_LIMIT) {
         if (btn.getAttribute('data-hg2-app') !== '1') {
           btn.setAttribute('data-hg2-app', '1');
           btn.title = '红果助手：点击用 App 免费源播放';
@@ -6384,7 +5380,8 @@ self.onmessage = async (n) => {
   }
 
   function markActiveButton() {
-    const btns = queryEpisodeButtons();
+    let btns;
+    try { btns = document.querySelectorAll('button[class*="pc-episode"]'); } catch (e) { return; }
     for (const btn of btns) {
       const on = S.active && S.ep && epIndexFromButton(btn) === S.ep.index;
       if (btn.classList.contains('hg2-ep-active') !== !!on) btn.classList.toggle('hg2-ep-active', !!on);
@@ -6544,7 +5541,6 @@ self.onmessage = async (n) => {
     S.railSeq++;
     S.social = null;
     clearSocialRail();
-    syncSocialRail();
     clearTimeout(S.cmtRefreshTimer); S.cmtRefreshTimer = 0;
     if (S.cmt) { teardownComments(S.cmt); S.cmt = null; }
     if (S.rafId) { cancelAnimationFrame(S.rafId); S.rafId = 0; }
@@ -6753,16 +5749,13 @@ self.onmessage = async (n) => {
       if (n && n.getAttribute && n.getAttribute('data-pc-plugin') === 'pcDefinitionText') { defBtn = n; break; }
     }
     if (S.qmenu && !defBtn) closeQualityMenu();
-    // 1) 剧集按钮（兼容标准播放页、摘要模式、新版/推荐流选集栅格与移动端布局）
+    // 1) 剧集按钮
     let epBtn = null;
     for (const n of path) {
-      if (isEpisodeButton(n)) { epBtn = n; break; }
+      if (n && n.tagName === 'BUTTON' && /pc-episode/.test(n.className || '')) { epBtn = n; break; }
     }
     if (!epBtn && ev.target && ev.target.closest) {
-      try {
-        const cand = ev.target.closest(EP_BTN_SELECTOR);
-        if (isEpisodeButton(cand)) epBtn = cand;
-      } catch (e) { epBtn = null; }
+      try { epBtn = ev.target.closest('button[class*="pc-episode"]'); } catch (e) { epBtn = null; }
     }
     if (epBtn) {
       const idx = epIndexFromButton(epBtn);
@@ -6779,8 +5772,7 @@ self.onmessage = async (n) => {
           rememberEpisode(sid, idx, v0);
         }
       }
-      const needAppUnlock = idx >= 1 && (isEpisodeButtonLocked(epBtn) || idx > getFreeLimit());
-      if (needAppUnlock) {
+      if (idx > FREE_LIMIT) {
         if (sid) {
           ev.preventDefault(); ev.stopPropagation();
           if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
@@ -6804,25 +5796,6 @@ self.onmessage = async (n) => {
         return;
       }
     }
-    // 1b) 详情页 /detail?series_id=... 的锁定分集格（div.pc-episode-cell）：拦截扫码弹窗，直接跳播放页并切到该集
-    if (/^\/detail/.test(location.pathname || '')) {
-      let detailCell = null;
-      try {
-        detailCell = ev.target && ev.target.closest ? ev.target.closest('div[class*="pc-episode-cell"]') : null;
-      } catch (e) { detailCell = null; }
-      if (detailCell && !(ev.target && ev.target.closest && ev.target.closest('a[href]'))) {
-        const sid = getSeriesIdFromUrl();
-        const idx = epIndexFromButton(detailCell);
-        if (sid && idx >= 1) {
-          ev.preventDefault(); ev.stopPropagation();
-          if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
-          rememberEpisode(sid, idx, '');
-          markLiveSeries(sid);
-          location.href = '/player/' + encodeURIComponent(String(sid));
-          return;
-        }
-      }
-    }
     // 2) 原生「下一集」按钮
     let nextBtn = null;
     for (const n of path) {
@@ -6844,8 +5817,7 @@ self.onmessage = async (n) => {
         return;
       }
       const cur = siteCurrentIndex();
-      const freeLimit = getFreeLimit();
-      if (cur >= 1 && cur + 1 <= freeLimit) {
+      if (cur >= 1 && cur + 1 <= FREE_LIMIT) {
         // 站点原生「下一集」：先把目标集记下来（站点随后会更新地址栏，checkRoute 也会再同步一次）
         let v1 = '';
         try {
@@ -6854,7 +5826,7 @@ self.onmessage = async (n) => {
         } catch (e) {}
         rememberEpisode(sid, cur + 1, v1);
       }
-      if (cur >= 1 && cur + 1 > freeLimit) {
+      if (cur >= 1 && cur + 1 > FREE_LIMIT) {
         ev.preventDefault(); ev.stopPropagation();
         if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
         activateEpisode(cur + 1, { autoplay: true });
@@ -6873,42 +5845,6 @@ self.onmessage = async (n) => {
       if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
       toggleQualityMenu();
       return;
-    }
-    // 4) 网页登录按钮：允许在 App 模式下正常弹出登录窗，并监听登录完成
-    let loginBtn = null;
-    try {
-      loginBtn = ev.target && ev.target.closest ? ev.target.closest('button[class*="pc-entry"], button.login-button') : null;
-    } catch (e) { loginBtn = null; }
-    if (loginBtn && /登录|注册/.test(loginBtn.textContent || '')) {
-      allowSiteLoginModal(180000);
-      watchLoginCompletion();
-      return;
-    }
-    // 5) 追剧（收藏）与爱心（点赞）：接管点击，直接同步至红果账号（不弹下载 App 二维码）
-    let socialBtn = null;
-    try {
-      socialBtn = ev.target && ev.target.closest ? ev.target.closest(
-        '[class*="pc-social"] button[aria-label="收藏"],' +
-        '[class*="pc-social"] button[aria-label="点赞"],' +
-        '[class*="m-social-actions"] button[aria-label^="收藏"],' +
-        '[class*="m-social-actions"] button[aria-label^="点赞"],' +
-        'button[class*="pc-hero-btn-favorite"]'
-      ) : null;
-    } catch (e) { socialBtn = null; }
-    if (socialBtn) {
-      const sid = getSeriesIdFromUrl();
-      if (!sid) return;
-      const aria = socialBtn.getAttribute('aria-label') || '';
-      const isFav = socialBtn.matches('button[class*="pc-hero-btn-favorite"]') || aria === '收藏' || aria.indexOf('收藏') === 0;
-      const isLike = aria === '点赞' || aria.indexOf('点赞') === 0;
-      if (isFav || isLike) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
-        if (isFav) toggleSeriesFavorite();
-        else toggleEpisodeLike();
-        return;
-      }
     }
   }
 
@@ -6939,7 +5875,7 @@ self.onmessage = async (n) => {
   function findEpButton(index) {
     let fallback = null;
     try {
-      const btns = queryEpisodeButtons();
+      const btns = document.querySelectorAll('button[class*="pc-episode"]');
       for (const b of btns) {
         if (epIndexFromButton(b) !== index) continue;
         const r = b.getBoundingClientRect();
@@ -7004,8 +5940,7 @@ self.onmessage = async (n) => {
     if (target < 1) return;
     const total = (S.detail && S.detail.eps && S.detail.eps.length) || 0;
     if (total && target > total) return;
-    const targetBtn = findEpButton(target);
-    if (isEpisodeButtonLocked(targetBtn) || target > getFreeLimit()) {
+    if (target > FREE_LIMIT) {
       activateEpisode(target, { autoplay: true });
       return;
     }
@@ -7100,13 +6035,12 @@ self.onmessage = async (n) => {
       if (!sid) return;
       if (!S.detail || String(S.seriesId) !== String(sid) || !S.detail.eps || !S.detail.eps.length) return;
       const total = S.detail.eps.length;
-      const freeLimit = getFreeLimit();
-      if (total <= freeLimit) return;
+      if (total <= FREE_LIMIT) return;
       const cur = nativeCurrentIndex();
-      if (!cur || cur !== freeLimit) return; // 仅处理“网页最后一集免费集播完”这一个边界
+      if (!cur || cur !== FREE_LIMIT) return; // 仅处理“网页最后一集免费集播完”这一个边界
       ev.stopImmediatePropagation();
       ev.stopPropagation();
-      activateEpisode(freeLimit + 1, { autoplay: true });
+      activateEpisode(FREE_LIMIT + 1, { autoplay: true });
     } catch (e) { console.warn('[红果助手] ended 接管异常', e); }
   }
 
@@ -7191,18 +6125,17 @@ self.onmessage = async (n) => {
     let ep = eps.find((e) => Number(e.index) === saved.index);
     if (!ep && saved.vid) ep = eps.find((e) => String(e.vid) === saved.vid);
     if (!ep) return;
-    const freeLimit = getFreeLimit();
     if (Number(ep.index) === startCur) {
       // 当前要播的就是记忆中的那一集（例如刷新当前免费集）：只同步记忆，不切集
       rememberEpisode(seriesId, ep.index, ep.vid);
-      if (Number(ep.index) <= freeLimit) clearLiveSeries();
+      if (Number(ep.index) <= FREE_LIMIT) clearLiveSeries();
       return;
     }
     const entry = S.mem;
     if (entry && entry.href === location.href && entry.seriesId === String(seriesId) && entry.targetIndex === Number(ep.index)) return;
     const token = (entry && entry.token ? entry.token : 0) + 1;
     S.mem = { seriesId: String(seriesId), href: location.href, savedIndex: saved.index, targetIndex: Number(ep.index), vid: String(ep.vid), token, startedAt: performance.now(), startCur, timer: 0 };
-    if (Number(ep.index) > freeLimit) {
+    if (Number(ep.index) > FREE_LIMIT) {
       waitPlayerThenRestore(Number(ep.index), token);
     } else {
       clearLiveSeries();
@@ -7243,14 +6176,7 @@ self.onmessage = async (n) => {
       cancelEpisodeRestore();
       clearLiveSeries();
       if (S.active) deactivateAppMode();
-      const detailSid = getSeriesIdFromUrl();
-      if (detailSid && /^\/detail/.test(location.pathname || '')) {
-        S.seriesId = detailSid; S.detail = null; S.detailPromise = null;
-        ensureAcctSocial(detailSid);
-        syncAccountSocialState(detailSid, false);
-        return;
-      }
-      S.seriesId = null; S.detail = null; S.detailPromise = null; S.acctSocial = null;
+      S.seriesId = null; S.detail = null; S.detailPromise = null;
       return;
     }
     const seriesId = getSeriesIdFromUrl();
@@ -7258,7 +6184,7 @@ self.onmessage = async (n) => {
       cancelEpisodeRestore();
       clearLiveSeries();
       if (S.active) deactivateAppMode();
-      S.seriesId = null; S.detail = null; S.detailPromise = null; S.acctSocial = null;
+      S.seriesId = null; S.detail = null; S.detailPromise = null;
       return;
     }
     if (S.seriesId !== seriesId) {
@@ -7266,10 +6192,8 @@ self.onmessage = async (n) => {
       // 首次加载时 S.seriesId 还是 null：此时必须保留同标签页的 App 标记（刷新恢复要用）；
       // 只有从一个已有剧切到另一部剧时才清掉。
       if (S.seriesId) clearLiveSeries();
-      S.seriesId = seriesId; S.detail = null; S.detailPromise = null; S.detectedFreeLimit = null;
-      ensureAcctSocial(seriesId);
+      S.seriesId = seriesId; S.detail = null; S.detailPromise = null;
     }
-    syncAccountSocialState(seriesId, false);
     const vid = getVidFromUrl();
     if (S.active && S.ep) {
       if (!vid || String(vid) !== String(S.ep.vid)) { deactivateAppMode(); clearLiveSeries(); }
@@ -7279,16 +6203,14 @@ self.onmessage = async (n) => {
       if (S.lastHref !== location.href) return;
       if (S.seriesId !== seriesId) return;
       markButtons(detail);
-      syncSocialRail();
       const v = getVidFromUrl();
       const vEp = await episodeForUrlVid(detail, v);
       if (S.lastHref !== location.href) return;
       if (S.seriesId !== seriesId) return;
       const live = liveSeriesId() === String(seriesId);
-      const freeLimit = getFreeLimit();
       // 需要恢复上次观看集的入口：①地址不带具体集（/player/{sid}，站点默认第1集）；②地址是第1集 vid（首页推荐卡片等入口）；
       // ③同一个标签页刚才在用 App 源看这部剧，刷新后地址栏还停在进入 App 模式前的原生免费集 vid 上
-      const shouldRestore = !v || !!(vEp && vEp.index <= freeLimit && (live || vEp.index === 1));
+      const shouldRestore = !v || !!(vEp && vEp.index <= FREE_LIMIT && (live || vEp.index === 1));
       if (shouldRestore) {
         maybeRestoreEpisode(seriesId, detail, vEp ? vEp.index : 0);
         return;
@@ -7296,7 +6218,7 @@ self.onmessage = async (n) => {
       if (vEp) {
         clearLiveSeries();
         rememberEpisode(seriesId, vEp.index, vEp.vid);
-        if (vEp.index > freeLimit) {
+        if (vEp.index > FREE_LIMIT) {
           if (!(S.active && S.ep && S.ep.vid === vEp.vid)) activateEpisode(vEp.index, { autoplay: true });
         }
       }
@@ -7333,10 +6255,6 @@ self.onmessage = async (n) => {
 
   function debugSnapshot() {
     return JSON.stringify({
-      version: '1.3.2',
-      freeLimit: getFreeLimit(),
-      styleConnected: !!(S.styleEl && S.styleEl.isConnected),
-      epBtnCount: queryEpisodeButtons().length,
       active: S.active, quality: S.quality, actualQuality: S.actualQuality, badgeStatus: S.badgeStatus,
       savedQuality: loadPref(LS_QUALITY, ''),
       savedVolume: loadPref(LS_VOLUME, ''),
@@ -7347,14 +6265,6 @@ self.onmessage = async (n) => {
       menuItems: S.qmenu ? Array.from(S.qmenu.querySelectorAll('.hg2-qmenu-item')).map((b) => b.getAttribute('data-q')) : [],
       ep: S.ep ? { index: S.ep.index, vid: S.ep.vid, diggCount: S.ep.diggCount, commentCount: S.ep.commentCount } : null, seriesId: S.seriesId,
       social: S.social || null,
-      acctSocial: S.acctSocial ? {
-        seriesId: S.acctSocial.seriesId,
-        hasUid: !!S.acctSocial.uid,
-        favorited: S.acctSocial.favorited,
-        shelfLoaded: !!S.acctSocial.shelfLoaded,
-        likesLoaded: !!S.acctSocial.likesLoaded,
-        likedCount: S.acctSocial.likedVids ? S.acctSocial.likedVids.size : 0,
-      } : null,
       href: location.href, title: document.title, ready: S.ready, started: S.started, duration: S.duration, frames: S.frames.length,
       audio: {
         same: !!(S.video && S.audioUrl && S.video.src === S.audioUrl), healResume: !!S.healResume, lastGoodTime: +(S.lastGoodTime || 0).toFixed(2),
@@ -7414,24 +6324,59 @@ self.onmessage = async (n) => {
     setInterval(() => { try { applyVolumePref(getXgVideo()); } catch (e) {} }, 450);
 
     setInterval(() => { try { checkRoute(); } catch (e) {} }, 350);
-    // 评论接管状态与互动栏高亮兜底同步：rAF 在后台/被遮挡时会降到约 1Hz，这里用定时器保证样式不丢失、页签/选集切换后能及时摘挂与同步追剧/爱心高亮
-    setInterval(() => {
-      try { ensureStyle(); } catch (e) {}
-      if (S.active) { try { syncAppComments(); } catch (e) {} try { healAppAudioSource(); } catch (e) {} }
-      if (S.detail || /^\/player\/\d+/.test(location.pathname || '')) { try { markButtons(S.detail); } catch (e) {} }
-      if (S.active || getSeriesIdFromUrl()) { try { syncSocialRail(); } catch (e) {} }
-    }, 400);
-    window.addEventListener('focus', () => {
-      const sid = S.seriesId || getSeriesIdFromUrl();
-      if (sid) {
-        invalidateSessionCache();
-        syncAccountSocialState(sid, true);
-      }
-    });
+    // 评论接管状态的兜底同步：rAF 在后台/被遮挡时会降到约 1Hz，这里用定时器保证页签切换、选集切换后能及时摘挂
+    setInterval(() => { if (S.active) { try { syncAppComments(); } catch (e) {} try { syncSocialRail(); } catch (e) {} try { healAppAudioSource(); } catch (e) {} } }, 400);
     try { applyVolumePref(getXgVideo()); } catch (e) {}
     checkRoute();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
+})();
+
+// ============================================================
+// 以上为 GreasyFork 612172 原版代码（未改动）。以下为附加功能。
+// ============================================================
+
+// ---- addon: 01-remove-lock-icons.js ----
+// 附加功能 01：移除每一集选集按钮左上角的锁图标。
+// 纯 CSS 注入，不读取、不修改原版脚本的任何变量与函数；原版的点击接管逻辑（FREE_LIMIT）不受影响。
+(function () {
+  'use strict';
+
+  const STYLE_ID = 'hgx-remove-lock-icons';
+  const CSS = [
+    // 标准 / 摘要缩略图选集（pc-episode-*）
+    'button[class*="pc-episode"] [class*="pc-lock"]',
+    'button[class*="pc-episode"] [class*="pc-episodeLock"]',
+    'button[class*="pc-episode"] [class*="pc-episodeSummaryLock"]',
+    'button[class*="pc-episode"] img[alt="已锁定"]',
+    'button[class*="pc-episode"] img[src*="lock."]',
+    // 新版 / 推荐流选集栅格（按钮本身不带 pc-episode 类名）
+    '[class*="pc-episodes-"] [class*="pc-lock"]',
+    '[class*="pc-episodes-"] [class*="pc-episodeLock"]',
+    '[class*="pc-episodes-"] img[alt="已锁定"]',
+    '[class*="pc-episodeLock"]',
+    '[class*="pc-episodeSummaryLock"]',
+    // 详情页分集格
+    'div[class*="pc-episode-cell"] img[alt="已锁定"]',
+    'div[class*="pc-episode-cell"] [class*="pc-lock"]',
+    // 窄屏 / 移动端布局
+    '[class*="m-episode"] [class*="m-lock-"]',
+    '[class*="m-episode"] img[alt="已锁定"]',
+    '[class*="m-lock-container"]',
+  ].join(',\n') + ' { display: none !important; }';
+
+  function ensureStyle() {
+    const old = document.getElementById(STYLE_ID);
+    if (old && old.isConnected) return;
+    const style = document.createElement('style');
+    style.id = STYLE_ID;
+    style.textContent = CSS;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  ensureStyle();
+  // 框架水合 / 路由切换可能清掉 <head> 中的样式，定时保活
+  setInterval(ensureStyle, 1000);
 })();
