@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         🍎红果短剧助手
 // @namespace    https://github.com/lqyiwwx/rc-browser-userscript
-// @version      1.3.1
+// @version      1.3.2
 // @description  红果短剧网页版解锁全集原生播放器播放，移除选集锁图标，并支持追剧（收藏）与爱心（点赞）账号云端同步。
 // @license      GPL-3.0-or-later
 // @author       AI
@@ -6314,7 +6314,8 @@ self.onmessage = async (n) => {
     } catch (e) { return false; }
   }
 
-  function detectFreeLimit() {
+  // 站点实际锁定边界（按钮上的锁标）。仅作“更早锁定”的补充；网页原生免费上限以 FREE_LIMIT 为准
+  function detectLockBoundary() {
     const btns = queryEpisodeButtons();
     if (!btns.length) return S.detectedFreeLimit != null ? S.detectedFreeLimit : FREE_LIMIT;
     const unlocked = new Set();
@@ -6336,6 +6337,12 @@ self.onmessage = async (n) => {
       return 0;
     }
     return S.detectedFreeLimit != null ? S.detectedFreeLimit : FREE_LIMIT;
+  }
+
+  // 与源脚本一致：第 FREE_LIMIT(5) 集以后一律走 App 源（站点对这些集会弹下载二维码）；
+  // 若站点把锁定边界提前（如只免费 3 集），则按更早的边界处理。
+  function detectFreeLimit() {
+    return Math.min(detectLockBoundary(), FREE_LIMIT);
   }
 
   function getFreeLimit() {
@@ -7326,7 +7333,7 @@ self.onmessage = async (n) => {
 
   function debugSnapshot() {
     return JSON.stringify({
-      version: '1.3.1',
+      version: '1.3.2',
       freeLimit: getFreeLimit(),
       styleConnected: !!(S.styleEl && S.styleEl.isConnected),
       epBtnCount: queryEpisodeButtons().length,
