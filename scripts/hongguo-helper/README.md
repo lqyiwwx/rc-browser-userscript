@@ -16,6 +16,7 @@
 | 02 | `addons/02-recommend-feed.js` | 推荐页（`/`、`/home`、`?feed_view=inner&feed_series_id=...`）与详情页第 6 集及以后：拦截「下载 App 看全集 / 免费试看已结束」弹窗，通过原版剧集记忆跳转到 `/player/{sid}?from=recommend&feed_series_id=...` 恢复 App 源播放；兼容旧版 404 地址 |
 | 03 | `addons/03-smooth-playback.js` | 高倍速（≥1.5x）自动从 1080P 切到 720P 避免软件 HEVC 解码卡顿，倍速回到 1x 后恢复原画质；可用 `window.__hgSmooth.setEnabled(false)` 关闭 |
 | 04 | `addons/04-account-sync.js` | 账号级「追剧/收藏」与「喜欢/爱心」与红果 App 双向同步：读取 `GM_cookie` 登录态，复用原版签名算法调用 App 接口，拦截网页下载弹窗并同步状态；右下角 🔄 徽标显示同步状态，点击可手动同步 |
+| 05 | `addons/05-webcodecs-hevc.js` | WebCodecs 硬件 HEVC 解码（方案A）：替换上游 Worker 的解码后端，支持真 1080P + 高倍速；需要 Chrome/Windows 支持 HEVC 硬解，不支持时自动无缝回退原版 libde265 软件解码 |
 
 ## 仓库内文件结构
 
