@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         🍎红果短剧助手
 // @namespace    https://github.com/lqyiwwx/rc-browser-userscript
-// @version      1.4.1
+// @version      1.4.2
 // @description  红果短剧网页版解锁锁定剧集的原生播放器（基于 GreasyFork 612172 原版，原版代码保持不变），并移除选集锁图标。
 // @license      GPL-3.0-or-later
 // @author       AI
@@ -6447,7 +6447,7 @@ self.onmessage = async (n) => {
     if (!t) return;
     const label = t.getAttribute('aria-label') || (t.textContent || '').trim().slice(0, 12);
     if (!/^第?\s*\d+\s*集?$/.test((label || '').replace(/\s+/g, '')) && !/pc-episode|m-episode/.test(String(t.className))) return;
-    log('CLICK', '点击「' + label + '」 trusted=' + ev.isTrusted + ' class=' + String(t.className).slice(0, 40));
+    log('CLICK', '点击「' + label + '」 href=' + location.pathname + location.search + ' trusted=' + ev.isTrusted + ' class=' + String(t.className).slice(0, 40));
     setTimeout(() => log('CLICK', '+0.1s 默认行为已被阻止(说明被脚本接管)=' + ev.defaultPrevented + ' ' + str(snap())), 100);
     setTimeout(() => log('CLICK', '+1.5s ' + str(snap())), 1500);
     setTimeout(() => log('CLICK', '+6s ' + str(snap())), 6000);
@@ -6457,8 +6457,13 @@ self.onmessage = async (n) => {
 
   // ---------- 接口测试 ----------
   async function probe() {
-    const m = location.pathname.match(/\/player\/(\d+)/) || location.search.match(/series_id=(\d+)/);
-    if (!m) { log('PROBE', '当前页面不是播放页/详情页，无法测试'); return; }
+    let m = location.pathname.match(/\/player\/(\d+)/) || location.search.match(/series_id=(\d+)/);
+    if (!m) {
+      let sid = null;
+      try { const s = W.__hg2 && W.__hg2.snapshot ? JSON.parse(W.__hg2.snapshot()) : null; sid = s && s.seriesId; } catch (e) {}
+      if (sid) m = [null, sid];
+    }
+    if (!m) { log('PROBE', '无法从地址栏识别剧 ID。当前 href=' + location.href + ' | pathname=' + location.pathname + ' | search=' + location.search + ' | title=' + document.title); return; }
     if (!W.__hg2 || !W.__hg2.detail) { log('PROBE', '原版 __hg2.detail 不可用'); return; }
     const t = Date.now();
     log('PROBE', '请求 App 剧集详情 series=' + m[1] + ' ...');
@@ -6529,6 +6534,10 @@ self.onmessage = async (n) => {
     (document.body || document.documentElement).appendChild(root);
     render();
   }
+
+  // 记录地址变化（SPA 路由切换不会刷新页面）
+  let lastHref = location.href;
+  setInterval(() => { if (location.href !== lastHref) { lastHref = location.href; log('URL', '→ ' + lastHref); } }, 300);
 
   envInfo();
   watchToasts();
