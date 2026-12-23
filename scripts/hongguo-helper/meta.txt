@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         🍎红果短剧助手
 // @namespace    https://github.com/lqyiwwx/rc-browser-userscript
-// @version      1.4.4
-// @description  红果短剧网页版解锁锁定剧集的原生播放器（基于 GreasyFork 612172 原版，原版代码保持不变），移除选集锁图标，并支持推荐页/详情页第6集及以后免弹窗播放。
+// @version      1.5.0
+// @description  红果短剧网页版解锁锁定剧集的原生播放器（基于 GreasyFork 612172 原版，原版代码保持不变），移除选集锁图标，支持推荐页/详情页第6集及以后免弹窗播放，高倍速画质自适应，并同步追剧/喜欢到红果账号。
 // @license      GPL-3.0-or-later
 // @author       AI
 // @icon         https://lf-fe.fqnovelstatic.com/obj/novel-fanqie-fe/growth/incentive-h5-monorepo/apps/hongguo/app-logo.png
@@ -12,6 +12,9 @@
 // @grant        GM.xmlHttpRequest
 // @grant        unsafeWindow
 // @grant        GM_info
+// @grant        GM_cookie
+// @grant        GM.cookie
+// @connect      hongguoduanju.com
 // @connect      fqnovel.com
 // @connect      fqnovelpic.com
 // @connect      fqnovelvod.com
