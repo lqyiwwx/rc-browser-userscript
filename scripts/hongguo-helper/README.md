@@ -13,6 +13,7 @@
 | --- | --- | --- |
 | 00 | `addons/00-diagnostics.js` | 左下角 🩺 诊断面板（只读观察）：显示运行环境、原版脚本的报错/提示、点击选集后的接管状态与弹窗；可一键复制、测试 App 接口 |
 | 01 | `addons/01-remove-lock-icons.js` | 隐藏每一集选集按钮左上角的锁图标（标准选集、摘要缩略图、新版/推荐流栅格、详情页分集格、移动端布局） |
+| 02 | `addons/02-recommend-feed.js` | 推荐页（`/`、`/home`、`?feed_view=inner&feed_series_id=...`）与详情页第 6 集及以后：拦截「下载 App 看全集 / 免费试看已结束」弹窗，跳转到原版可接管的 `/player/{seriesId}/{vid}?from=recommend&feed_series_id=...` 播放 App 源 |
 
 ## 仓库内文件结构
 

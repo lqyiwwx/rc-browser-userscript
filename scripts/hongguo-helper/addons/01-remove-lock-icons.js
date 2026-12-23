@@ -24,6 +24,13 @@
     '[class*="m-episode"] [class*="m-lock-"]',
     '[class*="m-episode"] img[alt="已锁定"]',
     '[class*="m-lock-container"]',
+    // 推荐页 / 详情页内嵌选集目录的锁定角标
+    'button.episode-locked [class*="lock"]',
+    '.pc-recommend-episodes [class*="lock"]',
+    '.watch-episodes [class*="lock"]',
+    '.episode-grid [class*="lock"]',
+    '[class*="episode-cell"] [class*="lock"]',
+    '[class*="episode-cell"] svg[aria-hidden="true"]',
   ].join(',\n') + ' { display: none !important; }';
 
   function ensureStyle() {
