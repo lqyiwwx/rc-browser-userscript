@@ -48,6 +48,19 @@
     return m ? Number(m[1]) : 0;
   }
 
+  async function resolveEpisodeIndex(sid, vid) {
+    if (!W.__hg2 || typeof W.__hg2.detail !== 'function') return 0;
+    try {
+      var d = await Promise.race([
+        W.__hg2.detail(String(sid)),
+        new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, 6000); }),
+      ]);
+      var eps = (JSON.parse(d) || {}).eps || [];
+      var hit = eps.find(function (e) { return String(e.vid) === String(vid); });
+      return hit ? Number(hit.index) : 0;
+    } catch (e) { return 0; }
+  }
+
   function rememberForRestore(sid, idx, vid) {
     try {
       var raw = localStorage.getItem(LS_EPISODES) || '{}';
@@ -78,7 +91,13 @@
     setTimeout(function () { handling = false; }, 8000);
     var vid = await resolveVid(sid, idx);
     rememberForRestore(sid, idx, vid);
-    var url = '/player/' + encodeURIComponent(sid) + (vid ? '/' + encodeURIComponent(vid) : '') +
+    // 站点服务端对 /player/{sid}/{锁定集vid} 直接返回 404 Not Found，不能在地址栏带锁定集 vid。
+    // 若当前页已经是播放页（有 xgplayer），直接调用原版 activateEpisode 原地播 App 源；
+    // 否则跳转到不带 vid 的 /player/{sid}，原版 checkRoute() 会按上面的剧集记忆恢复到第 idx 集。
+    if (W.__hg2 && typeof W.__hg2.activateEpisode === 'function' && document.querySelector('.xgplayer')) {
+      try { await W.__hg2.activateEpisode(idx, { autoplay: true }); return; } catch (e) {}
+    }
+    var url = '/player/' + encodeURIComponent(sid) +
       '?from=recommend&feed_series_id=' + encodeURIComponent(sid);
     try { location.href = url; } catch (e) {}
   }
@@ -141,6 +160,19 @@
     if (closeBtn) { try { closeBtn.click(); } catch (e) {} }
     goToPlayerEpisode(sid, Math.max(currentFeedEpisode() + 1, FREE_LIMIT + 1));
   }, 500);
+
+  // 兼容 1.4.3 生成的 404 URL（/player/{sid}/{锁定集vid}）：自动记忆该集并跳回有效播放页恢复
+  setTimeout(function () {
+    var m = (location.pathname || '').match(/^\/player\/(\d+)\/([^\/?#]+)/);
+    if (!m) return;
+    var body = (document.body && document.body.innerText || '').trim();
+    if (!/^Not Found/i.test(body) && document.title !== 'Not Found') return;
+    var sid = m[1], vid = m[2];
+    resolveEpisodeIndex(sid, vid).then(function (idx) {
+      if (idx > FREE_LIMIT) rememberForRestore(sid, idx, vid);
+      try { location.href = '/player/' + encodeURIComponent(sid) + '?from=recommend&feed_series_id=' + encodeURIComponent(sid); } catch (e) {}
+    });
+  }, 1500);
 
   W.__hgFeed = { classify: classify, seriesId: getSeriesId, currentEpisode: currentFeedEpisode, go: goToPlayerEpisode };
 })();
