@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         🍎红果短剧助手
 // @namespace    https://github.com/lqyiwwx/rc-browser-userscript
-// @version      1.3.0
+// @version      1.3.1
 // @description  红果短剧网页版解锁全集原生播放器播放，移除选集锁图标，并支持追剧（收藏）与爱心（点赞）账号云端同步。
 // @license      GPL-3.0-or-later
 // @author       AI
@@ -15,7 +15,6 @@
 // @grant        unsafeWindow
 // @grant        GM_info
 // @connect      hongguoduanju.com
-// @connect      *.hongguoduanju.com
 // @connect      fqnovel.com
 // @connect      fqnovelpic.com
 // @connect      fqnovelvod.com
@@ -4501,27 +4500,40 @@ self.onmessage = async (n) => {
     acctSyncSeq: 0,
     allowLoginModalUntil: 0,
     loginPollTimer: 0,
+    detectedFreeLimit: null,
   };
   const boundVideos = new WeakSet();
   // 站点对游客会在 play 事件里立刻 pause 视频；脚本主动开播/续播时短暂屏蔽外部 pause 调用，避免被站点拦停
-  try {
-    const _origPause = HTMLMediaElement.prototype.pause;
-    HTMLMediaElement.prototype.pause = function () {
-      if (S.active && this === S.video && S.shieldPause && !S.selfPause) return;
-      return _origPause.apply(this, arguments);
-    };
-    // 用户点原生播放键/空格等恢复播放时，xgplayer 会调 video.play()，站点游客拦截随即同步 pause；这里在放行 play 前先张开护盾
-    const _origPlay = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () {
-      if (S.active && this === S.video && !S.selfPlay) {
-        S.shieldPause = true;
-        S.shieldUntil = performance.now() + 800;
-        S.wantPlay = true;
-        S.started = true;
+  (function patchMediaProto() {
+    const protos = [];
+    try { if (typeof HTMLMediaElement !== 'undefined' && HTMLMediaElement.prototype) protos.push(HTMLMediaElement.prototype); } catch (e) {}
+    try {
+      const uw = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : null;
+      if (uw && uw.HTMLMediaElement && uw.HTMLMediaElement.prototype && protos.indexOf(uw.HTMLMediaElement.prototype) === -1) {
+        protos.push(uw.HTMLMediaElement.prototype);
       }
-      return _origPlay.apply(this, arguments);
-    };
-  } catch (e) {}
+    } catch (e) {}
+    for (const proto of protos) {
+      try {
+        const _origPause = proto.pause;
+        proto.pause = function () {
+          if (S.active && this === S.video && S.shieldPause && !S.selfPause) return;
+          return _origPause.apply(this, arguments);
+        };
+        // 用户点原生播放键/空格等恢复播放时，xgplayer 会调 video.play()，站点游客拦截随即同步 pause；这里在放行 play 前先张开护盾
+        const _origPlay = proto.play;
+        proto.play = function () {
+          if (S.active && this === S.video && !S.selfPlay) {
+            S.shieldPause = true;
+            S.shieldUntil = performance.now() + 800;
+            S.wantPlay = true;
+            S.started = true;
+          }
+          return _origPlay.apply(this, arguments);
+        };
+      } catch (e) {}
+    }
+  })();
 
   try { installNetPatch(); } catch (e) {}
 
@@ -5053,10 +5065,10 @@ self.onmessage = async (n) => {
       'html.hg2-active:not(.hg2-allow-login) div[class*="pc-backdrop"]:has(> div[class*="pc-login-dialog"]){display:none !important;}',
       // 选集高亮完全照搬站点原生激活态（实测：按钮底 rgba(250,119,5,.1)、圆角 8px；数字 rgb(250,119,5)、字重 500）
       // App 源正在播哪一集，就把原生激活态“挪”到哪一集；站点自己记住的旧集（进 App 模式前那一集）恢复成未选中样式
-      'html.hg2-active button[class*="pc-episode"].hg2-ep-active{outline:none !important;background:rgba(250,119,5,.1) !important;border-radius:8px !important;}',
-      'button[class*="pc-episode"].hg2-ep-active > span[class*="pc-episode-text"]{color:rgb(250,119,5) !important;font-weight:500 !important;}',
-      // 移除每一集左上角的锁图标（包含原生免费/锁定态、紧凑网格与摘要缩略图模式、移动端布局）
-      'button[class*="pc-episode"] [class*="pc-lock-container"],button[class*="pc-episode"] [class*="pc-lock"],button[class*="pc-episode"] img[alt="已锁定"],[class*="m-lock-container"],[class*="m-lock-"]{display:none !important;}',
+      'html.hg2-active button[class*="pc-episode"].hg2-ep-active,html.hg2-active button[class*="m-episode"].hg2-ep-active,html.hg2-active [class*="pc-episodes-"] > button.hg2-ep-active{outline:none !important;background:rgba(250,119,5,.1) !important;border-radius:8px !important;color:rgb(250,119,5) !important;}',
+      'button[class*="pc-episode"].hg2-ep-active > span[class*="pc-episode-text"],button[class*="m-episode"].hg2-ep-active > [class*="m-episode-text"]{color:rgb(250,119,5) !important;font-weight:500 !important;}',
+      // 移除每一集左上角的锁图标（覆盖标准播放页、摘要模式、新版/推荐流选集栅格、移动端布局及所有锁定图标图片）
+      'button[class*="pc-episode"] [class*="pc-lock-container"],button[class*="pc-episode"] [class*="pc-lock"],button[class*="pc-episode"] img[alt="已锁定"],[class*="pc-episodes"] [class*="pc-lock-container"],[class*="pc-episodes"] [class*="pc-lock"],[class*="pc-episodes"] [class*="pc-episodeLock"],[class*="pc-episodes"] [class*="pc-episodeSummaryLock"],[class*="pc-episodes"] img[alt="已锁定"],[class*="pc-episodes"] img[src*="lock."],[class*="pc-episodeLock"],[class*="pc-episodeSummaryLock"],[class*="m-lock-container"],[class*="m-lock-"]{display:none !important;}',
       // 追剧（收藏）与爱心（点赞）激活态高亮
       'button.hg2-social-fav-active svg path{fill:#ffb800 !important;}',
       'button.hg2-social-fav-active > span:last-child{color:#ffb800 !important;}',
@@ -5069,8 +5081,8 @@ self.onmessage = async (n) => {
       '.xgplayer-volume::before{content:"";position:absolute;left:50%;bottom:0;width:84px;height:280px;transform:translateX(-50%);z-index:0;}',
       '.xgplayer-volume>.xgplayer-slider{z-index:1;}',
       '.xgplayer-volume>.xgplayer-icon{position:relative;z-index:1;}',
-      'html.hg2-active button[class*="pc-episode"][class*="pc-episode-active"]:not(.hg2-ep-active){background:rgba(255,255,255,.08) !important;}',
-      'html.hg2-active button[class*="pc-episode"][class*="pc-episode-active"]:not(.hg2-ep-active) > span[class*="pc-episode-text"]{color:rgb(255,255,255) !important;font-weight:400 !important;}',
+      'html.hg2-active button[class*="pc-episode"][class*="pc-episode-active"]:not(.hg2-ep-active),html.hg2-active button[class*="m-episode"][class*="m-episode-active"]:not(.hg2-ep-active),html.hg2-active [class*="pc-episodes-"] > button[aria-current="true"]:not(.hg2-ep-active){background:rgba(255,255,255,.08) !important;color:rgb(255,255,255) !important;}',
+      'html.hg2-active button[class*="pc-episode"][class*="pc-episode-active"]:not(.hg2-ep-active) > span[class*="pc-episode-text"],html.hg2-active button[class*="m-episode"][class*="m-episode-active"]:not(.hg2-ep-active) > [class*="m-episode-text"]{color:rgb(255,255,255) !important;font-weight:400 !important;}',
       // App 模式隐藏站点顶栏“下载 APP”弹出的二维码气泡：它绝对定位悬浮在右侧面板之上，会挡住评论“加载更多”等按钮
       'html.hg2-active #desktop-download-popover,html.hg2-active [class*="pc-popover"][id*="download"]{display:none !important;}',
       // App 集评论接管：自有滚动容器沿用原生 scroll 类名，这里只补我们自建的少量节点样式
@@ -5952,11 +5964,11 @@ self.onmessage = async (n) => {
     let btns;
     try {
       btns = Array.from(document.querySelectorAll(
-        'div[class*="pc-social"] button[aria-label="收藏"],' +
-        'div[class*="pc-social"] button[aria-label="评论"],' +
-        'div[class*="pc-social"] button[aria-label="点赞"],' +
-        'div[class*="m-social-actions"] button[aria-label^="收藏"],' +
-        'div[class*="m-social-actions"] button[aria-label^="点赞"]'
+        '[class*="pc-social"] button[aria-label="收藏"],' +
+        '[class*="pc-social"] button[aria-label="评论"],' +
+        '[class*="pc-social"] button[aria-label="点赞"],' +
+        '[class*="m-social-actions"] button[aria-label^="收藏"],' +
+        '[class*="m-social-actions"] button[aria-label^="点赞"]'
       ));
     } catch (e) { return; }
     if (!btns.length) return;
@@ -6263,20 +6275,81 @@ self.onmessage = async (n) => {
   }
 
   // ===================== 剧集列表与按钮 =====================
+  const EP_BTN_SELECTOR = 'button[class*="pc-episode"], button[class*="m-episode"], [class*="pc-episodes-"] > button, [class*="pc-episodesSummaryList"] > button';
+
+  function isEpisodeButton(el) {
+    if (!el || el.tagName !== 'BUTTON') return false;
+    const cls = typeof el.className === 'string' ? el.className : '';
+    if (/pc-seg-arrow/.test(cls)) return false;
+    if (/pc-episode|m-episode/.test(cls)) return true;
+    const parentCls = el.parentElement && typeof el.parentElement.className === 'string' ? el.parentElement.className : '';
+    return /pc-episodes-|pc-episodesSummaryList|m-episodes-/.test(parentCls);
+  }
+
+  function queryEpisodeButtons() {
+    try {
+      return Array.from(document.querySelectorAll(EP_BTN_SELECTOR)).filter(isEpisodeButton);
+    } catch (e) { return []; }
+  }
+
   function epIndexFromButton(btn) {
     if (!btn) return 0;
     const label = btn.getAttribute('aria-label') || '';
     const m = label.match(/第\s*(\d+)\s*集/);
     if (m) return Number(m[1]);
     const txt = (btn.textContent || '').replace(/\s+/g, '');
+    const m1 = txt.match(/^第\s*(\d+)\s*集/);
+    if (m1) return Number(m1[1]);
     const m2 = txt.match(/^\d+/);
     if (m2) return Number(m2[0]);
     return 0;
   }
 
+  function isEpisodeButtonLocked(btn) {
+    if (!btn) return false;
+    const label = btn.getAttribute('aria-label') || '';
+    if (/解锁|锁定|下载\s*App/i.test(label)) return true;
+    try {
+      return !!btn.querySelector('[class*="pc-lock"], [class*="pc-episodeLock"], [class*="pc-episodeSummaryLock"], [class*="m-lock-"], img[alt="已锁定"], img[src*="lock."]');
+    } catch (e) { return false; }
+  }
+
+  function detectFreeLimit() {
+    const btns = queryEpisodeButtons();
+    if (!btns.length) return S.detectedFreeLimit != null ? S.detectedFreeLimit : FREE_LIMIT;
+    const unlocked = new Set();
+    const locked = new Set();
+    for (const b of btns) {
+      const idx = epIndexFromButton(b);
+      if (idx < 1) continue;
+      if (isEpisodeButtonLocked(b)) locked.add(idx);
+      else unlocked.add(idx);
+    }
+    for (const u of unlocked) {
+      if (locked.has(u + 1)) {
+        S.detectedFreeLimit = u;
+        return u;
+      }
+    }
+    if (locked.has(1)) {
+      S.detectedFreeLimit = 0;
+      return 0;
+    }
+    return S.detectedFreeLimit != null ? S.detectedFreeLimit : FREE_LIMIT;
+  }
+
+  function getFreeLimit() {
+    return detectFreeLimit();
+  }
+
   function siteCurrentIndex() {
     // 站点自己的“当前集”＝选集栏里带原生激活类的按钮（App 模式下脚本只用 CSS 压住它的样式，类名仍在，React 也一直认它是当前集）
-    const b = document.querySelector('button[class*="pc-episode"][class*="pc-episode-active"]');
+    const b = document.querySelector(
+      'button[class*="pc-episode"][class*="pc-episode-active"],' +
+      'button[class*="m-episode"][class*="m-episode-active"],' +
+      'button[class*="pc-episodeSummaryCardActive"],' +
+      '[class*="pc-episodes-"] > button[aria-current="true"]'
+    );
     const i = epIndexFromButton(b);
     if (i) return i;
     const vid = getVidFromUrl();
@@ -6289,10 +6362,11 @@ self.onmessage = async (n) => {
   }
 
   function markButtons(detail) {
-    const btns = document.querySelectorAll('button[class*="pc-episode"]');
+    const limit = detectFreeLimit();
+    const btns = queryEpisodeButtons();
     for (const btn of btns) {
       const idx = epIndexFromButton(btn);
-      if (idx > FREE_LIMIT) {
+      if (idx >= 1 && (isEpisodeButtonLocked(btn) || idx > limit)) {
         if (btn.getAttribute('data-hg2-app') !== '1') {
           btn.setAttribute('data-hg2-app', '1');
           btn.title = '红果助手：点击用 App 免费源播放';
@@ -6303,8 +6377,7 @@ self.onmessage = async (n) => {
   }
 
   function markActiveButton() {
-    let btns;
-    try { btns = document.querySelectorAll('button[class*="pc-episode"]'); } catch (e) { return; }
+    const btns = queryEpisodeButtons();
     for (const btn of btns) {
       const on = S.active && S.ep && epIndexFromButton(btn) === S.ep.index;
       if (btn.classList.contains('hg2-ep-active') !== !!on) btn.classList.toggle('hg2-ep-active', !!on);
@@ -6673,13 +6746,16 @@ self.onmessage = async (n) => {
       if (n && n.getAttribute && n.getAttribute('data-pc-plugin') === 'pcDefinitionText') { defBtn = n; break; }
     }
     if (S.qmenu && !defBtn) closeQualityMenu();
-    // 1) 剧集按钮
+    // 1) 剧集按钮（兼容标准播放页、摘要模式、新版/推荐流选集栅格与移动端布局）
     let epBtn = null;
     for (const n of path) {
-      if (n && n.tagName === 'BUTTON' && /pc-episode/.test(n.className || '')) { epBtn = n; break; }
+      if (isEpisodeButton(n)) { epBtn = n; break; }
     }
     if (!epBtn && ev.target && ev.target.closest) {
-      try { epBtn = ev.target.closest('button[class*="pc-episode"]'); } catch (e) { epBtn = null; }
+      try {
+        const cand = ev.target.closest(EP_BTN_SELECTOR);
+        if (isEpisodeButton(cand)) epBtn = cand;
+      } catch (e) { epBtn = null; }
     }
     if (epBtn) {
       const idx = epIndexFromButton(epBtn);
@@ -6696,7 +6772,8 @@ self.onmessage = async (n) => {
           rememberEpisode(sid, idx, v0);
         }
       }
-      if (idx > FREE_LIMIT) {
+      const needAppUnlock = idx >= 1 && (isEpisodeButtonLocked(epBtn) || idx > getFreeLimit());
+      if (needAppUnlock) {
         if (sid) {
           ev.preventDefault(); ev.stopPropagation();
           if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
@@ -6720,6 +6797,25 @@ self.onmessage = async (n) => {
         return;
       }
     }
+    // 1b) 详情页 /detail?series_id=... 的锁定分集格（div.pc-episode-cell）：拦截扫码弹窗，直接跳播放页并切到该集
+    if (/^\/detail/.test(location.pathname || '')) {
+      let detailCell = null;
+      try {
+        detailCell = ev.target && ev.target.closest ? ev.target.closest('div[class*="pc-episode-cell"]') : null;
+      } catch (e) { detailCell = null; }
+      if (detailCell && !(ev.target && ev.target.closest && ev.target.closest('a[href]'))) {
+        const sid = getSeriesIdFromUrl();
+        const idx = epIndexFromButton(detailCell);
+        if (sid && idx >= 1) {
+          ev.preventDefault(); ev.stopPropagation();
+          if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
+          rememberEpisode(sid, idx, '');
+          markLiveSeries(sid);
+          location.href = '/player/' + encodeURIComponent(String(sid));
+          return;
+        }
+      }
+    }
     // 2) 原生「下一集」按钮
     let nextBtn = null;
     for (const n of path) {
@@ -6741,7 +6837,8 @@ self.onmessage = async (n) => {
         return;
       }
       const cur = siteCurrentIndex();
-      if (cur >= 1 && cur + 1 <= FREE_LIMIT) {
+      const freeLimit = getFreeLimit();
+      if (cur >= 1 && cur + 1 <= freeLimit) {
         // 站点原生「下一集」：先把目标集记下来（站点随后会更新地址栏，checkRoute 也会再同步一次）
         let v1 = '';
         try {
@@ -6750,7 +6847,7 @@ self.onmessage = async (n) => {
         } catch (e) {}
         rememberEpisode(sid, cur + 1, v1);
       }
-      if (cur >= 1 && cur + 1 > FREE_LIMIT) {
+      if (cur >= 1 && cur + 1 > freeLimit) {
         ev.preventDefault(); ev.stopPropagation();
         if (ev.stopImmediatePropagation) ev.stopImmediatePropagation();
         activateEpisode(cur + 1, { autoplay: true });
@@ -6784,10 +6881,10 @@ self.onmessage = async (n) => {
     let socialBtn = null;
     try {
       socialBtn = ev.target && ev.target.closest ? ev.target.closest(
-        'div[class*="pc-social"] button[aria-label="收藏"],' +
-        'div[class*="pc-social"] button[aria-label="点赞"],' +
-        'div[class*="m-social-actions"] button[aria-label^="收藏"],' +
-        'div[class*="m-social-actions"] button[aria-label^="点赞"],' +
+        '[class*="pc-social"] button[aria-label="收藏"],' +
+        '[class*="pc-social"] button[aria-label="点赞"],' +
+        '[class*="m-social-actions"] button[aria-label^="收藏"],' +
+        '[class*="m-social-actions"] button[aria-label^="点赞"],' +
         'button[class*="pc-hero-btn-favorite"]'
       ) : null;
     } catch (e) { socialBtn = null; }
@@ -6835,7 +6932,7 @@ self.onmessage = async (n) => {
   function findEpButton(index) {
     let fallback = null;
     try {
-      const btns = document.querySelectorAll('button[class*="pc-episode"]');
+      const btns = queryEpisodeButtons();
       for (const b of btns) {
         if (epIndexFromButton(b) !== index) continue;
         const r = b.getBoundingClientRect();
@@ -6900,7 +6997,8 @@ self.onmessage = async (n) => {
     if (target < 1) return;
     const total = (S.detail && S.detail.eps && S.detail.eps.length) || 0;
     if (total && target > total) return;
-    if (target > FREE_LIMIT) {
+    const targetBtn = findEpButton(target);
+    if (isEpisodeButtonLocked(targetBtn) || target > getFreeLimit()) {
       activateEpisode(target, { autoplay: true });
       return;
     }
@@ -6995,12 +7093,13 @@ self.onmessage = async (n) => {
       if (!sid) return;
       if (!S.detail || String(S.seriesId) !== String(sid) || !S.detail.eps || !S.detail.eps.length) return;
       const total = S.detail.eps.length;
-      if (total <= FREE_LIMIT) return;
+      const freeLimit = getFreeLimit();
+      if (total <= freeLimit) return;
       const cur = nativeCurrentIndex();
-      if (!cur || cur !== FREE_LIMIT) return; // 仅处理“网页最后一集免费集播完”这一个边界
+      if (!cur || cur !== freeLimit) return; // 仅处理“网页最后一集免费集播完”这一个边界
       ev.stopImmediatePropagation();
       ev.stopPropagation();
-      activateEpisode(FREE_LIMIT + 1, { autoplay: true });
+      activateEpisode(freeLimit + 1, { autoplay: true });
     } catch (e) { console.warn('[红果助手] ended 接管异常', e); }
   }
 
@@ -7085,17 +7184,18 @@ self.onmessage = async (n) => {
     let ep = eps.find((e) => Number(e.index) === saved.index);
     if (!ep && saved.vid) ep = eps.find((e) => String(e.vid) === saved.vid);
     if (!ep) return;
+    const freeLimit = getFreeLimit();
     if (Number(ep.index) === startCur) {
       // 当前要播的就是记忆中的那一集（例如刷新当前免费集）：只同步记忆，不切集
       rememberEpisode(seriesId, ep.index, ep.vid);
-      if (Number(ep.index) <= FREE_LIMIT) clearLiveSeries();
+      if (Number(ep.index) <= freeLimit) clearLiveSeries();
       return;
     }
     const entry = S.mem;
     if (entry && entry.href === location.href && entry.seriesId === String(seriesId) && entry.targetIndex === Number(ep.index)) return;
     const token = (entry && entry.token ? entry.token : 0) + 1;
     S.mem = { seriesId: String(seriesId), href: location.href, savedIndex: saved.index, targetIndex: Number(ep.index), vid: String(ep.vid), token, startedAt: performance.now(), startCur, timer: 0 };
-    if (Number(ep.index) > FREE_LIMIT) {
+    if (Number(ep.index) > freeLimit) {
       waitPlayerThenRestore(Number(ep.index), token);
     } else {
       clearLiveSeries();
@@ -7159,7 +7259,7 @@ self.onmessage = async (n) => {
       // 首次加载时 S.seriesId 还是 null：此时必须保留同标签页的 App 标记（刷新恢复要用）；
       // 只有从一个已有剧切到另一部剧时才清掉。
       if (S.seriesId) clearLiveSeries();
-      S.seriesId = seriesId; S.detail = null; S.detailPromise = null;
+      S.seriesId = seriesId; S.detail = null; S.detailPromise = null; S.detectedFreeLimit = null;
       ensureAcctSocial(seriesId);
     }
     syncAccountSocialState(seriesId, false);
@@ -7178,9 +7278,10 @@ self.onmessage = async (n) => {
       if (S.lastHref !== location.href) return;
       if (S.seriesId !== seriesId) return;
       const live = liveSeriesId() === String(seriesId);
+      const freeLimit = getFreeLimit();
       // 需要恢复上次观看集的入口：①地址不带具体集（/player/{sid}，站点默认第1集）；②地址是第1集 vid（首页推荐卡片等入口）；
       // ③同一个标签页刚才在用 App 源看这部剧，刷新后地址栏还停在进入 App 模式前的原生免费集 vid 上
-      const shouldRestore = !v || !!(vEp && vEp.index <= FREE_LIMIT && (live || vEp.index === 1));
+      const shouldRestore = !v || !!(vEp && vEp.index <= freeLimit && (live || vEp.index === 1));
       if (shouldRestore) {
         maybeRestoreEpisode(seriesId, detail, vEp ? vEp.index : 0);
         return;
@@ -7188,7 +7289,7 @@ self.onmessage = async (n) => {
       if (vEp) {
         clearLiveSeries();
         rememberEpisode(seriesId, vEp.index, vEp.vid);
-        if (vEp.index > FREE_LIMIT) {
+        if (vEp.index > freeLimit) {
           if (!(S.active && S.ep && S.ep.vid === vEp.vid)) activateEpisode(vEp.index, { autoplay: true });
         }
       }
@@ -7225,6 +7326,10 @@ self.onmessage = async (n) => {
 
   function debugSnapshot() {
     return JSON.stringify({
+      version: '1.3.1',
+      freeLimit: getFreeLimit(),
+      styleConnected: !!(S.styleEl && S.styleEl.isConnected),
+      epBtnCount: queryEpisodeButtons().length,
       active: S.active, quality: S.quality, actualQuality: S.actualQuality, badgeStatus: S.badgeStatus,
       savedQuality: loadPref(LS_QUALITY, ''),
       savedVolume: loadPref(LS_VOLUME, ''),
@@ -7302,10 +7407,11 @@ self.onmessage = async (n) => {
     setInterval(() => { try { applyVolumePref(getXgVideo()); } catch (e) {} }, 450);
 
     setInterval(() => { try { checkRoute(); } catch (e) {} }, 350);
-    // 评论接管状态与互动栏高亮兜底同步：rAF 在后台/被遮挡时会降到约 1Hz，这里用定时器保证页签切换、选集切换后能及时摘挂与同步追剧/爱心高亮
+    // 评论接管状态与互动栏高亮兜底同步：rAF 在后台/被遮挡时会降到约 1Hz，这里用定时器保证样式不丢失、页签/选集切换后能及时摘挂与同步追剧/爱心高亮
     setInterval(() => {
+      try { ensureStyle(); } catch (e) {}
       if (S.active) { try { syncAppComments(); } catch (e) {} try { healAppAudioSource(); } catch (e) {} }
-      if (S.detail) { try { markButtons(S.detail); } catch (e) {} }
+      if (S.detail || /^\/player\/\d+/.test(location.pathname || '')) { try { markButtons(S.detail); } catch (e) {} }
       if (S.active || getSeriesIdFromUrl()) { try { syncSocialRail(); } catch (e) {} }
     }, 400);
     window.addEventListener('focus', () => {
